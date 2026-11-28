@@ -38,7 +38,7 @@ collide: this one continues from N-037.
 - If an item's text stops being true, correct it in place; keep its ID and
   `raised`.
 
-**Next ID:** N-041
+**Next ID:** N-042
 
 ## Open
 
@@ -186,6 +186,27 @@ collide: this one continues from N-037.
   separate installs. Options if it is: a `CFGSYNC_MACHINE_ID` override, or
   mixing a random per-state value into the hash (which would bring back the
   false alarm after a state reset that the platform identifier avoids).
+
+- **N-041** · raised `2026-1128-1100-readme-init-and-use` · value medium
+  Removing an item leaves its links in place, and the web app says it does
+  not. `apply` only considers items the manifest still names
+  (`core/ops.go`: a leftover is a *listed* item that no longer applies here),
+  so once an `[[item]]` is deleted — by hand, or with the web app's Remove
+  with *Keep it working on this machine* unticked — every machine's link
+  stays, pointing at a repo file nothing manages. The Remove form's help
+  text ("Unticked, the link is removed and this machine no longer has the
+  file in place", `internal/web/pages.go`) and `DeleteItem`'s comment
+  ("without it, the next apply removes the link as a leftover",
+  `internal/core/mutate.go`) both claim otherwise. Checked in a sandbox:
+  item deleted by hand, `apply` reports nothing, the link is still there,
+  and `status -v` lists the file as not linked by any item. The README's
+  *Day to day* describes the actual behaviour, with a copy-back recipe.
+  Options: correct the two texts to match; or make unticked Remove prune
+  this machine's link (`linker.Prune`) before the manifest edit, which
+  still leaves other machines' links, unless apply learns to prune links
+  into the repo that no item claims (it would need to tell them from links
+  made by hand). Whichever is chosen, update the README's *Stop managing a
+  file*.
 
 ## Validate
 

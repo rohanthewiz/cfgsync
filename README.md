@@ -10,12 +10,19 @@ the work laptop can take the work git identity and the home machine the
 personal one from the same repo.
 
 ```
+cfgsync init [dir]      start a config repo, with this machine registered
+cfgsync machine         show or set this machine's name and tags; list every machine
 cfgsync status          who am I, is the repo current, is every link in place
 cfgsync apply           create/repair links; remove links no longer wanted here
 cfgsync adopt <path>    move a live file into the repo, link it back, record it
 cfgsync sync            commit local edits -> pull --rebase -> apply -> heartbeat -> push
 cfgsync serve           the control panel: all of the above, live, in the browser
+cfgsync version         this build, and the command that updates it
 ```
+
+`cfgsync help` lists every flag. In short: **`init` once, `adopt` to bring
+files in, `machine --tags` + `apply` on each new machine, and `sync`
+whenever anything changed** — see *Getting started* and *Day to day*.
 
 Two repositories are involved, and only one of them is yours:
 
@@ -40,47 +47,175 @@ sure that is on your `PATH`. Run the same command again to update.
 
 ## Getting started
 
-### First machine: create a config repo
+The whole picture first. Each config file is stored once, in your config
+repo, and every machine has a clone of that repo. On each machine that
+takes a file, the file's usual place holds a symlink into the clone. git
+carries changes between the clones, and `cfgsync.toml` says which machine
+takes which file:
 
-```sh
-mkdir ~/dotfiles && cd ~/dotfiles
-cfgsync init --tags personal,mac          # git init + cfgsync.toml with this machine registered
-cfgsync adopt ~/.zshrc                    # move it into the repo, link it back, record the item
-cfgsync adopt ~/.gitconfig
-cfgsync adopt ~/.config/starship.toml
-git remote add origin git@github.com:you/dotfiles.git   # a private repository
-git push -u origin HEAD                   # once, to set the upstream
-cfgsync sync                              # from now on: commit, pull, apply, push
+```
+  laptop                                                   desktop
+  ~/.zshrc                                                 ~/.zshrc
+     │ symlink                                                │ symlink
+     ▼                                                        ▼
+  ~/dotfiles/  (clone)  ◀── sync ──▶  remote  ◀── sync ──▶  ~/dotfiles/  (clone)
+    zshrc                         (private git repo)          zshrc
+    cfgsync.toml                                              cfgsync.toml
 ```
 
-`adopt` takes `--as <repo/path>` to choose where the file goes in the repo,
-`--tags`/`--only` to restrict it, and `--dry-run`. The web app (`cfgsync
-serve`) also suggests files worth adopting.
+Setting up is two procedures: one, once, on the first machine (create the
+repo, bring files in, publish it); the other on every machine after that
+(clone, register, link).
+
+### First machine: create a config repo
+
+**1. Create the repo.**
+
+```sh
+cfgsync init ~/dotfiles --tags personal,mac
+cd ~/dotfiles
+```
+
+`init` creates the directory if needed, runs `git init` in it, and writes
+`cfgsync.toml` with this machine registered under its short hostname
+(`hostname -s`) and the tags you gave; it prints the name it used. The
+starter manifest explains the item syntax in comments. Nothing is
+committed, linked or pushed yet. Without a directory, `init` uses the
+current one.
 
 Tags are free-form labels — `work`, `personal`, `mac`, `linux`, `laptop`,
-whatever divides your machines.
+whatever divides your machines. Items opt in to them later, so a few broad
+ones are enough to start; `cfgsync machine --tags …` changes them any time.
+
+If the hostname is a poor name for the machine (a corporate one that gets
+reassigned, two laptops both called `MacBook-Pro`), rename the entry now,
+giving the name `init` printed:
+
+```sh
+cfgsync machine laptop --claim MacBook-Pro
+```
+
+`init` refuses a directory that already has a `cfgsync.toml`, and one inside
+another git repository (sync stages with `git add --all`, which would sweep
+up the enclosing project). The top level of an existing repository is fine:
+`cfgsync init` there adds the manifest and leaves its history alone — see
+*Starting from an existing dotfiles repo* below.
+
+**2. Bring files in.**
+
+```sh
+cfgsync adopt ~/.zshrc --dry-run          # show where it would go; changes nothing
+cfgsync adopt ~/.zshrc
+cfgsync adopt ~/.gitconfig
+cfgsync adopt ~/.config/nvim              # a whole directory works the same way
+```
+
+Each `adopt` moves the file into the repo, puts a symlink to it in the old
+place, and records an `[[item]]` for it in `cfgsync.toml`. The repo path is
+the path under your home with any `.config/` and the leading dot dropped —
+`~/.zshrc` becomes `zshrc`, `~/.config/nvim` becomes `nvim` — so the repo's
+top level stays readable in a plain `ls`. `--as zsh/.zshrc` chooses a
+different one.
+
+An adopted item goes to every machine unless restricted: `--tags work`
+gives it only to machines with that tag, `--only laptop` only to the named
+machines. This machine must be one of them (adopt refuses otherwise: the
+next apply would unlink the file it just adopted). `adopt` also refuses a
+path that is already a symlink, one inside the repo, and one outside your
+home unless `--as` names its repo path.
+
+The web app (`cfgsync serve`) also suggests files worth adopting.
+
+**3. Make the first commit.**
+
+```sh
+cfgsync sync
+```
+
+`sync` lists the files it is about to commit and asks before committing
+(`-y` skips the question, `-m` sets the message). It runs the secrets check
+first — the point of committing with `sync` rather than by hand, since
+config files are where tokens hide. With no remote yet it stops after the
+commit and says so: `done locally — … to publish: git push -u origin main`.
+
+**4. Publish it.**
+
+Create an **empty, private** repository at your git host — no README or
+licence, so that its history starts with yours — and push to it once:
+
+```sh
+git remote add origin git@github.com:you/dotfiles.git
+git push -u origin HEAD                   # -u: sync pulls and pushes this branch from now on
+```
+
+**5. From now on**, `cfgsync sync` is the command to run whenever something
+changed: it commits, pulls the other machines' changes, applies them here,
+and pushes. *Day to day* below has the rest.
+
+#### Starting from an existing dotfiles repo
+
+Run `cfgsync init --tags …` in the repo's top level. Files `adopt` moved in
+are recorded for you; files that are already in the repo need an item
+written by hand — `src` the path in the repo, `dst` where it belongs:
+
+```toml
+[[item]]
+src = "zsh/.zshrc"
+dst = "~/.zshrc"
+```
+
+Then `cfgsync apply --dry-run` and `cfgsync apply`. A link already pointing
+at the file is left as it is, a link pointing anywhere else is replaced,
+and a real file in the way is backed up (as below). If the repo already
+has an upstream, the first `cfgsync sync` commits the manifest and pushes
+it; steps 3 and 4 above are not needed.
 
 ### Every other machine
 
+**1. Install cfgsync and clone the repo.**
+
 ```sh
+go install github.com/rohanthewiz/cfgsync/cmd/cfgsync@latest
 git clone git@github.com:you/dotfiles.git ~/dotfiles
 cd ~/dotfiles
-cfgsync machine --tags work,mac           # register this machine (its hostname) with its tags
+```
+
+**2. Register the machine.**
+
+```sh
+cfgsync machine --tags work,mac
+```
+
+This adds `[machines.<hostname>]` with those tags to `cfgsync.toml`, which
+decides what the machine receives. Until a machine is registered it has no
+tags and gets only the untagged items. `cfgsync status` shows the name and
+tags it sees at any point.
+
+If the hostname is unhelpful, name the machine in the same step: `cfgsync
+machine laptop --tags work,mac`. The name is stored on the machine (see
+*Per-machine state*), not in the repo. If the manifest already has an entry
+waiting for this machine, take it over instead (see the end of this
+section).
+
+**3. Preview, then link.**
+
+```sh
 cfgsync apply --dry-run                   # see what it would do
 cfgsync apply                             # create the links
-cfgsync sync -m "add work laptop"         # publish the manifest change
 ```
 
 A real file found where a link belongs is moved aside to
 `<name>.bak-<timestamp>`, never overwritten — check those backups for
-anything the repo's version lacks.
+anything the repo's version lacks, before or after.
 
-An unregistered machine has no tags and gets only the untagged items.
-`cfgsync status` shows the name and tags it sees at any point. If the
-hostname is unhelpful (a corporate one that gets reassigned, two laptops
-both called `MacBook-Pro`), give the machine a name in the same step:
-`cfgsync machine laptop --tags work,mac`. The name is stored on the machine,
-not in the repo.
+**4. Publish the registration.**
+
+```sh
+cfgsync sync -m "add work laptop"
+```
+
+This commits the manifest change and writes the machine's first heartbeat
+(see *Heartbeats*), so every other machine knows it exists.
 
 Two machines must not share a name: they would share one manifest entry
 and one heartbeat file. cfgsync notices when the name a machine goes by is
@@ -96,6 +231,62 @@ to it:
 ```sh
 cfgsync machine --claim workbox
 ```
+
+## Day to day
+
+After setup, the files are just your config files: edit them where they
+have always been. Each is a link into the repo, so an edit on any machine
+is an edit to the repo, waiting to be synced.
+
+| To | Run |
+| --- | --- |
+| publish your edits and take everyone else's | `cfgsync sync` |
+| see where this machine stands | `cfgsync status` — name, tags, repo state, every link |
+| bring another file in | `cfgsync adopt <path>`, then `cfgsync sync` |
+| … only for some machines | `cfgsync adopt <path> --tags work` (or `--only laptop`) |
+| change a machine's tags | on that machine: `cfgsync machine --tags work,mac,linux`, then `apply`, then `sync` |
+| see every machine | `cfgsync machine` — each one's last sync and build, from its heartbeat |
+| do all of this in a browser | `cfgsync serve --open` |
+| update cfgsync | `go install github.com/rohanthewiz/cfgsync/cmd/cfgsync@latest`, on every machine |
+
+What those do, in more detail:
+
+- **`sync`** is the one command for moving changes. It commits what changed
+  here (asking first, after the secrets check), pulls the other machines'
+  commits, applies the result — so an item another machine added is linked
+  here in the same step — and pushes. Run it with nothing to commit to just
+  pick up changes. If you and another machine edited the same lines, the
+  pull stops without touching your files; see *When the pull conflicts*.
+- **`status`** asks the remote whether there is anything to pull (`--offline`
+  skips that) and lists each item as linked, missing, blocked by a real file,
+  or skipped on this machine, with the reason. `-v` also lists repo files no
+  item links. When something needs attention, it names the command.
+- **New files on other machines.** An item adopted on one machine reaches
+  the others on their next `sync`. A real file already where the link
+  belongs there is backed up, as in setup.
+- **Tags** are replaced, not added to: `--tags` takes the machine's full
+  list. Removing a tag means the items that needed it no longer apply here,
+  and the next `apply` (or `sync`) removes their links; the files stay in the
+  repo. To retag a machine from elsewhere, edit its entry in `cfgsync.toml`
+  or use the web app's Machines page.
+- **Stop managing a file.** Delete its `[[item]]` from `cfgsync.toml` (or
+  remove it on its page in the web app), then `sync`. The file stays in the
+  repo, and `apply` leaves alone the links of items the manifest no longer
+  names: on each machine the old link keeps working, now pointing at a
+  repo file nothing manages (`status -v` lists it). Where the file should
+  stay, replace the link with a plain copy — the web app's *Keep it working
+  on this machine* does that on the machine you remove the item from, and
+  elsewhere, for a file or a directory alike:
+
+  ```sh
+  f=~/.foo; t=$(readlink "$f") && rm "$f" && cp -R "$t" "$f"
+  ```
+
+  Only once no machine links it, `git rm` the repo copy if you no longer
+  want it.
+- **From anywhere.** After the first command run inside the repo, cfgsync
+  remembers where it is, so every command works from any directory (see
+  *Per-machine state* for the full lookup order).
 
 ## The manifest
 
@@ -205,7 +396,8 @@ again. `--keep-conflict` leaves the rebase stopped instead.
 `sync` will not start on a repo that is mid-rebase (or mid-merge,
 cherry-pick or revert), on a detached HEAD, or with unresolved conflicts. On
 a branch with no upstream it commits and applies, and says that nothing was
-pulled or pushed.
+pulled or pushed — which is how a new repo's first commit is made, before
+it has a remote.
 
 Every git command that reaches the network is bounded: `status` gives up on
 the remote after 6 s and a browser sync after 5 minutes, and giving up stops

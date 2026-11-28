@@ -192,6 +192,30 @@ func TestStatusFetchIsBounded(t *testing.T) {
 	}
 }
 
+// A repo with no commit yet — what `cfgsync init` leaves — still has a
+// status: its branch name, its untracked files, and no upstream. Before
+// this, rev-parse's "unknown revision HEAD" made Status fail, and with it
+// `cfgsync status` and the first `cfgsync sync`.
+func TestStatusOnAnUnbornBranch(t *testing.T) {
+	_, git := testRepo(t) // for its isolated git environment and helper
+	fresh := filepath.Join(t.TempDir(), "fresh")
+	git("init", "-q", "-b", "trunk", fresh)
+	if err := os.WriteFile(filepath.Join(fresh, "f"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := Repo{Dir: fresh}.Status(false, 0)
+	if err != nil {
+		t.Fatalf("Status on an unborn branch: %v", err)
+	}
+	if info.Branch != "trunk" || info.Detached() {
+		t.Errorf("Branch = %q, want trunk", info.Branch)
+	}
+	if len(info.Dirty) != 1 || info.HasUpstream {
+		t.Errorf("Dirty = %v, HasUpstream = %v; want one untracked file and no upstream", info.Dirty, info.HasUpstream)
+	}
+}
+
 // Operation names what is stopped half-way, and Unmerged marks the paths
 // left in conflict — the two facts sync's preflight is built on.
 func TestOperationAndUnmerged(t *testing.T) {

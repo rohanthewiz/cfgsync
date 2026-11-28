@@ -174,7 +174,23 @@ func (r Repo) Status(fetch bool, timeout time.Duration) (Info, error) {
 
 	var err error
 	if info.Branch, err = r.run(ctx, "rev-parse", "--abbrev-ref", "HEAD"); err != nil {
-		return info, err
+		// An unborn branch — a repo straight from `git init` or `cfgsync
+		// init`, before its first commit — has a name but no commit, and
+		// rev-parse cannot resolve HEAD then. symbolic-ref reads the name
+		// from HEAD itself, which is enough for everything Status reports:
+		// porcelain status works without a commit, and the upstream counts
+		// below fail, so the branch reads as having no upstream — which is
+		// how Sync then makes the first commit and skips pull and push.
+		// Without this, status and sync both failed on a new config repo,
+		// and the only way forward was a commit made by hand.
+		//
+		// If symbolic-ref fails too, HEAD is unreadable for some other
+		// reason; the rev-parse error is the one worth reporting.
+		branch, symErr := r.run(ctx, "symbolic-ref", "--short", "HEAD")
+		if symErr != nil {
+			return info, err
+		}
+		info.Branch = branch
 	}
 	porcelain, err := r.run(ctx, "status", "--porcelain")
 	if err != nil {

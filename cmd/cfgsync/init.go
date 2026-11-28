@@ -34,9 +34,15 @@ func cmdInit(args []string) error {
 		fmt.Println("created a git repository in " + r.Repo)
 	}
 	fmt.Printf("wrote %s/cfgsync.toml, with this machine registered as %q\n\n", r.Repo, r.Machine)
+	// The order matters: `git push -u` has nothing to push until a commit
+	// exists, and init makes none (see core.Init), so the first sync — which
+	// commits locally, after the secrets check, when there is no upstream —
+	// comes before the push. The README's *Getting started* follows the same
+	// order; keep the two in step.
 	fmt.Print(strings.Join([]string{
 		"next:",
 		"  cfgsync adopt ~/.zshrc               move a config file in and link it back (repeat per file)",
+		"  cfgsync sync                         the first commit, checked for secrets (local: no remote yet)",
 		"  git remote add origin <url>          a private repository is the usual choice",
 		"  git push -u origin HEAD              once, to set the upstream",
 		"  cfgsync sync                         from then on: commit, pull, apply, push",
