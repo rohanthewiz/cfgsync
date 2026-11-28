@@ -1,0 +1,218 @@
+# Next list
+
+The living list of open follow-ups for cfgsync. Sessions edit this file **in
+place** — `/sess-save` moves items between sections and appends new ones — so
+nothing is copied forward from one session doc to the next, and an item that
+disappears shows up as a deletion in this file's git history. A session doc's
+`## Next` records only that session's changes here (`Closed: … Raised: …`).
+
+`/next-list` reads this file, re-checks each item's premise against the code,
+and prints a sorted view. Re-checking premises is still the point: a list that
+nobody copies is also a list nobody re-reads.
+
+**Origin.** cfgsync was split out of a private config repository, where it
+began, on 2026-11-27 (`2026-1127-2000-cfgsync-split`). The items below with an earlier
+`raised` were carried over from that repository's list and keep their IDs;
+their `raised` stems name session docs that stayed there. Count their age
+from the split. Items that concern only that repository's data stayed in its
+list, and that list allocates its own IDs from N-101 up, so the two never
+collide: this one continues from N-037.
+
+## Conventions
+
+- **IDs are permanent** and never reused. An item keeps its ID through every
+  rewording, and through moves to Closed or Non-goals.
+- **`raised`** is the stem of the session doc the item first appeared in.
+- **Age is computed, never stored**: the number of session docs since `raised`.
+- **Value** is the payoff of doing it, not the effort:
+  - `high` — something is being worked around today, or a second independent
+    consumer has arrived
+  - `medium` — it blocks one named thing, or it is a visible defect nobody has
+    to route around yet
+  - `low` — a gap nobody has bumped into, or contingent on something that does
+    not exist
+- **Nothing leaves Open without a line in Closed or Non-goals.** Done → top of
+  Closed, with `closed <date>, <doc stem>` and one line on how. Declined →
+  Non-goals, with the reason. Merged → Closed as `merged into N-xxx`.
+- **Open stays in ID order.** Sorting is for the printed view, not the file.
+- If an item's text stops being true, correct it in place; keep its ID and
+  `raised`.
+
+**Next ID:** N-039
+
+## Open
+
+- **N-004** · raised `2026-0919-2238-rosync-cli-and-web-app` · value low
+  IDE settings snapshots (`cfgsync snap goland`): run the IDE's own settings
+  export, keep one `settings.zip` in the repo, and let git hold the history —
+  replacing hand-dated zips (the repo this came from holds about twenty).
+  Depends on the JetBrains command-line launcher (Toolbox installs one under
+  its `scripts/` directory); whether it can export settings
+  non-interactively is unchecked.
+
+- **N-005** · raised `2026-0919-2238-rosync-cli-and-web-app` · value low
+  `mode = "render"` items (chunk markers, `# >>> cfgsync: tags=work`) for
+  config formats that cannot include another file. Contingent: layering —
+  a shell `layers.d/`, git `include`, whole-file choice by tag — has covered
+  every case so far. Adding the key means every machine needs the new binary
+  first; Health's "Every machine runs a current cfgsync" shows which do not.
+
+- **N-010** · raised `2026-0919-2238-rosync-cli-and-web-app` · value low
+  The web app's remove-item form has no confirmation step. Left as is on
+  purpose: removal is recoverable (the file stays in the repo, and "keep it
+  working on this machine" is ticked by default). Revisit only if it is ever
+  pressed by mistake.
+
+- **N-011** · raised `2026-0919-2238-rosync-cli-and-web-app` · value low
+  A notice at shell startup when the repo is behind its remote ("cfgsync: 3
+  commits behind"). Forgetting to pull is the usual way machines drift. The
+  web app shows "behind" live in its top bar, with an optional background
+  fetch (Settings); a terminal-only user gets no notice, which is what this
+  item is about. The likely shape is a fast, quiet subcommand
+  (`cfgsync behind`) a startup file can call.
+  **Decision needed before building**: does it fetch? Reading only the local
+  tracking ref (`git rev-list --count HEAD..@{u}`) is instant and offline,
+  but only as fresh as the last fetch, so a machine that never fetches never
+  sees a notice. A background fetch (rate-limited, e.g. when `FETCH_HEAD` is
+  over an hour old, with `GIT_TERMINAL_PROMPT=0` so it cannot prompt) makes
+  the notice meaningful, at the cost of network traffic from shell startup
+  and a notice that shows up one shell late.
+
+- **N-021** · raised `2026-1003-0921-control-panel-web-revamp` · value low
+  rweb's SSE responses carry `Access-Control-Allow-Origin: *` (set by its
+  `SetSSEHeaders`). **cfgsync does not serve it:** `/events` and the job
+  streams go through `sameOriginSSE` (`internal/web/server.go`), which
+  overwrites it with the page's own origin (checked by
+  `TestSSEStreamsAreSameOrigin`). What is left is in rweb and is **the
+  maintainer's call**, since it changes a public library's default for every
+  consumer and needs a release: stop setting the wildcard in `SetSSEHeaders`
+  (an opt-in option instead), and add a way to delete a response header.
+  Related, also rweb: the SSE hub's client count (Settings → "Live tabs") can
+  include one stale connection for a while after a tab goes, until rweb
+  notices the closed socket.
+
+- **N-027** · raised `2026-1125-1436-reliability-review` · value low
+  A link is orphaned when its item is removed on another machine. Reproduced:
+  with the item gone from the manifest (as after a pull), the link stayed and
+  neither `apply` nor `status` mentioned it. `core.DeleteItem` takes the link
+  down on the deleting machine only, and its own comment says why nothing
+  else can: "nothing would identify the link as ours any more". Wanted: apply
+  records the links it makes in state (dst → src), and prunes a recorded link
+  that no item claims any more and that still resolves into the repo.
+
+- **N-028** · raised `2026-1125-1436-reliability-review` · value low
+  Sync's confirm list hides the files in a new directory. `git status
+  --porcelain` collapses an untracked directory to `?? newtool/`, so "commit
+  all of the above?" does not name what is inside it, and the "N changed
+  file(s)" count is short. `--untracked-files=all` in `gitx.Repo.Status`
+  lists them. (The secrets check does read their content; this is about what
+  the person is shown.)
+
+- **N-029** · raised `2026-1125-1436-reliability-review` · value low
+  No `cfgsync doctor`. The health checks are reachable only from the
+  browser, though `core.Doctor` already returns plain data a CLI command
+  could print. (`cfgsync version` was added in the split, and the install
+  checks now compare stamped versions rather than file times.)
+
+- **N-030** · raised `2026-1125-1436-reliability-review` · value low
+  Manifest lint. (a) A relative `dst` ("relative/place") is accepted, and
+  apply would link it relative to the working directory — reproduced as far
+  as `status` listing it; `manifest.Parse` should require `~/…` or an
+  absolute path. (b) By reading: an `only`/`except` naming a machine that has
+  no `[machines]` entry, or a tag no machine carries, silently never matches;
+  a warning on Health would catch the typo. (c) By reading: the tie error
+  names one item "and others" (`manifest.Select`); it should name both.
+
+- **N-032** · raised `2026-1125-1436-reliability-review` · value low
+  Error text repeats itself. The state-open failure printed the database path
+  four times ("path=… - … - …"): `core.Describe` joins the same field from
+  every wrap level. De-duplicate equal values per key.
+
+- **N-033** · raised `2026-1125-1436-reliability-review` · value low
+  Small performance wins; nothing is slow (pages render in 3–160 ms with
+  0–12 git processes each, measured). The watcher runs `git status` every 3 s
+  even with no browser connected (`internal/web/live.go`) — pause it while
+  the SSE hub has no clients. `gitx.Repo.Status` could be one `git status
+  --porcelain=v2 --branch` instead of three commands.
+
+- **N-034** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
+  The state lock is a no-op where there is no `flock` — Windows, Solaris, AIX
+  (`internal/state/lock_other.go`) — so two cfgsync processes there can still
+  overwrite each other's state. Left out on purpose: an untested `LockFileEx`
+  that wrongly refuses would, with the identity gate, stop apply and sync on
+  a platform cfgsync has never been run on. Wanted, if cfgsync is ever used
+  on Windows: `LockFileEx` through `golang.org/x/sys/windows`, run there
+  against `TestConcurrentProcessesLoseNoWrites` (whose build tag would need
+  widening).
+
+- **N-035** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
+  A state file that opens but has lost its contents still reads as "no name
+  override". The identity gate fires when state cannot be *read*; a file
+  truncated to zero length (a full disk, a bad restore), or one whose torn
+  tail bytdb repairs silently, opens cleanly and empty, and apply then acts
+  on the hostname as before. By reading; not reproduced. One way to tell the
+  two apart: state that was readable once is never legitimately empty (the
+  repo path is recorded on first use), so an empty database beside existing
+  links into the repo is a sign of loss rather than of a new machine.
+  Related to N-027, which would have apply record the links it makes.
+
+- **N-036** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
+  The dashboard under an unknown machine name still counts pending items
+  under the guessed name, and its "N need attention" link points at `#plan`,
+  which is not rendered in that state (`internal/web/pages.go`). The banner
+  and the failing Health check say why; the count and the dead link are the
+  leftover. The top bar's pending number has the same source
+  (`computePulse`).
+
+- **N-037** · raised `2026-1127-2000-cfgsync-split` · value medium
+  Tag a first release (`v0.1.0`). Until there is a tag, `go install
+  …@latest` resolves to a pseudo-version, so every machine shows its build as
+  `<commit> (<date>)` and Health can only order builds by commit time. A tag
+  makes versions readable and gives friends something to pin. A release is
+  the maintainer's call.
+
+- **N-038** · raised `2026-1127-2000-cfgsync-split` · value low
+  Prebuilt binaries (GitHub releases, e.g. GoReleaser) so a machine without
+  Go can install cfgsync. Today the only install path is `go install`, which
+  needs Go 1.26+; for a friend who does not write Go that is the biggest
+  hurdle. It would also retire hand-maintained no-Go bootstrap scripts like
+  the one the original config repo kept.
+
+## Validate
+
+- **N-022** · raised `2026-1003-0921-control-panel-web-revamp` · value low
+  The control panel was checked in Chrome only. It relies on `<dialog>`, Web
+  Locks + BroadcastChannel (one shared live stream across tabs; there is a
+  per-tab fallback) and CSS `color-mix()`. Worth a look in Safari and Firefox
+  before relying on them. By the published support tables, together they need
+  Safari 16.2+ and Firefox 113+ (`color-mix()` is the newest of them).
+
+## Non-goals
+
+- **N-013** · declined `2026-0919-2238-rosync-cli-and-web-app` — A Backups page
+  in the web app (find `*.bak-<stamp>` files, diff, restore, delete). Health
+  lists them; deciding a backup is no longer needed stays manual.
+- **N-014** · declined `2026-0919-2238-rosync-cli-and-web-app` — Loading Monaco
+  from a CDN. The page can write to `$HOME`; third-party script there would hold
+  the same power, and SRI cannot cover Monaco's dynamically loaded workers. It
+  is fetched once, hash-verified, and served locally instead.
+- **N-015** · declined `2026-0919-2238-rosync-cli-and-web-app` — Resolving
+  rebase conflicts in the browser. Sync stops and shows the conflicting files;
+  resolution happens in an editor.
+- **N-016** · declined `2026-0919-2238-rosync-cli-and-web-app` — Exposing the
+  web app beyond loopback. It binds `127.0.0.1` only, by design.
+- **N-017** · declined `2026-0919-2238-rosync-cli-and-web-app` — Switching to
+  chezmoi. It copies and renders rather than symlinking, which would give up
+  live editing of the repo file, and imposes its own `dot_` naming. Ideas were
+  borrowed (adopt, diff); the tool was not.
+
+## Closed
+
+- **N-031** · raised `2026-1125-1436-reliability-review` · closed
+  2026-11-27, `2026-1127-2000-cfgsync-split` — the unknown-key error now names both causes: "a typo,
+  or a key from a newer cfgsync than this one", with `update=<install
+  command>` beside the offending keys (`version.InstallCmd`). Checked in
+  `TestLoadRejectsUnknownKeys`.
+
+Closures from before the split are recorded in the original repository's
+list and session docs.
