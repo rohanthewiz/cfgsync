@@ -26,7 +26,9 @@ Two repositories are involved, and only one of them is yours:
 
 ## Install
 
-Needs Go 1.26 or later and git.
+Needs git, and Go 1.21 or later: cfgsync requires Go 1.26, and the `go`
+command downloads that toolchain by itself when yours is older (unless
+`GOTOOLCHAIN=local` is set).
 
 ```sh
 go install github.com/rohanthewiz/cfgsync/cmd/cfgsync@latest
