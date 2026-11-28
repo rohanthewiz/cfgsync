@@ -226,7 +226,7 @@ collide: this one continues from N-037.
 ## Closed
 
 - **N-021** · raised `2026-1003-0921-control-panel-web-revamp` · closed
-  2026-11-28, no session doc — SSE streams carry no wildcard CORS header.
+  2026-11-28, `2026-1128-1204-n021-rweb-v030-sse-cors` — SSE streams carry no wildcard CORS header.
   Released as rweb v0.3.0 (tag `43a4ae0`, on `acebcbd`); its N-054 (`8c0fced`)
   made CORS on a stream opt-in through `SSECfg.AllowedOrigins`. go.mod moved
   from v0.1.32 to v0.3.0. Checked: build, vet and every test pass (`internal/web`
