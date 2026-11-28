@@ -4,3 +4,5 @@
 .idea/
 # A local editor's history directory.
 .ced/
+# A local todo tool's per-project list.
+.cats-todo/
