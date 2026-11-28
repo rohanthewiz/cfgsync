@@ -1,0 +1,1422 @@
+// cfgsync control panel — compiled by go-styl (github.com/rohanthewiz/go-styl)
+// through rweb's stylus middleware; see routes() in server.go.
+//
+// Theming. The variables below are the light palette. server.go lists them
+// as CustomProperties, so go-styl emits them once on :root and compiles
+// every direct use (`color ink`) to `var(--ink)`. The dark palette is then
+// only a set of custom-property overrides (dark-tokens below), applied two
+// ways:
+//
+//   prefers-color-scheme: dark, unless the page pins data-theme="light"
+//   data-theme="dark", whatever the OS says
+//
+// A token used inside a compile-time function (darken(), arithmetic) would
+// be frozen at its light value, so colour mixing is done with CSS
+// color-mix(), which go-styl passes through with the var() intact.
+
+// ── tokens: light ──
+bg = #f3f4f6
+bg2 = #eceef2
+panel = #ffffff
+panel2 = #f8f9fb
+ink = #14171c
+ink2 = #3a414c
+muted = #6b7280
+line = #e3e6ea
+line2 = #d3d7de
+accent = #3d5bd9
+accent-ink = #ffffff
+accent-soft = #e8edff
+ok = #157a46
+ok-soft = #e2f4ea
+warn = #a86400
+warn-soft = #fdf0d4
+bad = #c0362c
+bad-soft = #fce5e3
+info = #2462d6
+info-soft = #e3edfd
+off = #848b96
+off-soft = #eceef1
+shadow = 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08)
+term-bg = #0f1218
+term-ink = #d6dae2
+add-bg = #e2f4ea
+del-bg = #fce5e3
+
+// ── tokens: dark ──
+dark-tokens()
+  --bg #0d0f13
+  --bg2 #12151a
+  --panel #161a20
+  --panel2 #1b2028
+  --ink #e6e9ef
+  --ink2 #c3c9d3
+  --muted #8d96a3
+  --line #262b33
+  --line2 #333a45
+  --accent #8aa2ff
+  --accent-ink #0d0f13
+  --accent-soft #1e2540
+  --ok #5ccf8f
+  --ok-soft #12301f
+  --warn #f0bf55
+  --warn-soft #33270e
+  --bad #ff8379
+  --bad-soft #3a1916
+  --info #73a7ff
+  --info-soft #142443
+  --off #7d8693
+  --off-soft #20252c
+  --shadow 0 1px 2px rgba(0, 0, 0, .4)
+  --term-bg #090b0e
+  --term-ink #d6dae2
+  --add-bg #12301f
+  --del-bg #3a1916
+
+:root
+  color-scheme light
+
+@media (prefers-color-scheme: dark)
+  :root:not([data-theme="light"])
+    dark-tokens()
+    color-scheme dark
+
+:root[data-theme="dark"]
+  dark-tokens()
+  color-scheme dark
+
+// ── metrics ──
+radius = 10px
+radius-sm = 7px
+mono = ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+sans = -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif
+sidebar-w = 228px
+
+// Narrow screens. Written as nested @media blocks, which go-styl bubbles
+// out to the top level with the enclosing selector.
+// ── base ──
+*
+  box-sizing border-box
+
+html, body
+  margin 0
+  height 100%
+
+body
+  background bg
+  color ink
+  font 14px/1.5 sans
+  -webkit-font-smoothing antialiased
+
+a
+  color accent
+  text-decoration none
+  &:hover
+    text-decoration underline
+
+code, .mono, kbd
+  font-family mono
+  font-size 12.5px
+
+kbd
+  display inline-block
+  padding 0 5px
+  border 1px solid line2
+  border-bottom-width 2px
+  border-radius 5px
+  background panel2
+  color ink2
+  font-size 11px
+  line-height 16px
+
+h1
+  font-size 22px
+  line-height 1.25
+  margin 0
+  letter-spacing -.01em
+
+h2
+  font-size 13px
+  margin 0
+  font-weight 650
+
+p
+  margin 0 0 10px
+
+.muted
+  color muted
+
+.help
+  font-size 12px
+  color muted
+  margin-top 3px
+  display block
+
+// ── app shell ──
+.app
+  display grid
+  grid-template-columns sidebar-w 1fr
+  min-height 100vh
+  @media (max-width: 900px)
+    grid-template-columns 1fr
+
+.sidebar
+  position sticky
+  top 0
+  height 100vh
+  overflow-y auto
+  display flex
+  flex-direction column
+  gap 4px
+  padding 14px 12px
+  background panel
+  border-right 1px solid line
+  @media (max-width: 900px)
+    position static
+    height auto
+    flex-direction row
+    flex-wrap wrap
+    border-right 0
+    border-bottom 1px solid line
+
+.brand
+  display flex
+  align-items center
+  gap 9px
+  padding 4px 8px 12px
+  color ink
+  font-weight 700
+  font-size 16px
+  letter-spacing .01em
+  &:hover
+    text-decoration none
+
+.brand-mark
+  display grid
+  place-items center
+  width 28px
+  height 28px
+  border-radius 8px
+  background accent
+  color accent-ink
+  font-size 16px
+
+.nav-group
+  margin-bottom 8px
+  @media (max-width: 900px)
+    display contents
+
+.nav-title
+  font-size 10.5px
+  text-transform uppercase
+  letter-spacing .08em
+  color muted
+  padding 6px 10px 4px
+  font-weight 600
+  @media (max-width: 900px)
+    display none
+
+.nav-link
+  display flex
+  align-items center
+  gap 10px
+  padding 6px 10px
+  border-radius radius-sm
+  color ink2
+  font-weight 500
+  &:hover
+    background panel2
+    text-decoration none
+    color ink
+  &.active
+    background accent-soft
+    color accent
+  .icon
+    width 17px
+    height 17px
+    flex none
+    opacity .85
+
+.nav-label
+  flex 1
+
+.nav-badge
+  min-width 20px
+  padding 0 6px
+  border-radius 999px
+  font-size 11px
+  font-weight 650
+  text-align center
+  line-height 18px
+  &.zero
+    display none
+  &.tone-warn
+    background warn-soft
+    color warn
+  &.tone-info
+    background info-soft
+    color info
+  &.spin
+    background none
+
+.sidebar-foot
+  margin-top auto
+  padding 10px 8px 0
+  border-top 1px solid line
+  display flex
+  flex-direction column
+  gap 8px
+  @media (max-width: 900px)
+    display none
+
+.machine-mini
+  display flex
+  flex-direction column
+  .mm-label
+    font-size 10.5px
+    text-transform uppercase
+    letter-spacing .08em
+    color muted
+  .mm-name
+    font-size 13px
+    color ink
+    overflow-wrap anywhere
+
+.live
+  display flex
+  align-items center
+  gap 7px
+  font-size 12px
+  color muted
+
+.live-dot
+  width 8px
+  height 8px
+  border-radius 50%
+  background off
+
+.live.on .live-dot
+  background ok
+  box-shadow 0 0 0 3px color-mix(in srgb, ok 25%, transparent)
+
+.live.off .live-dot
+  background bad
+
+.main-col
+  min-width 0
+  display flex
+  flex-direction column
+
+.topbar
+  position sticky
+  top 0
+  z-index 5
+  display flex
+  align-items center
+  justify-content space-between
+  gap 12px
+  flex-wrap wrap
+  padding 9px 22px
+  background color-mix(in srgb, bg 86%, transparent)
+  backdrop-filter blur(8px)
+  border-bottom 1px solid line
+
+.pills
+  display flex
+  gap 6px
+  flex-wrap wrap
+  align-items center
+
+.pill-stat
+  display inline-flex
+  align-items center
+  gap 5px
+  padding 3px 9px
+  border-radius 999px
+  border 1px solid line
+  background panel
+  color ink2
+  font-size 12px
+  white-space nowrap
+  &:hover
+    text-decoration none
+    border-color line2
+  .icon
+    width 13px
+    height 13px
+  .pv
+    font-weight 650
+    font-variant-numeric tabular-nums
+  &.warn
+    background warn-soft
+    border-color transparent
+    color warn
+  &.info
+    background info-soft
+    border-color transparent
+    color info
+  &.bad
+    background bad-soft
+    border-color transparent
+    color bad
+  &.quiet
+    border-color transparent
+    background transparent
+    color muted
+
+.top-actions
+  display flex
+  gap 6px
+  align-items center
+  flex-wrap wrap
+
+.inline-form
+  display inline
+  margin 0
+
+.content
+  padding 22px
+  max-width 1320px
+  width 100%
+  @media (max-width: 900px)
+    padding 14px
+
+.page-head
+  display flex
+  justify-content space-between
+  align-items flex-end
+  gap 16px
+  margin 2px 0 18px
+  flex-wrap wrap
+
+.page-desc
+  color muted
+  margin 4px 0 0
+  max-width 760px
+
+.page-actions
+  display flex
+  gap 8px
+  flex-wrap wrap
+
+// ── grid ──
+.grid
+  display grid
+  gap 14px
+  margin-bottom 14px
+  &.g-2
+    grid-template-columns repeat(2, minmax(0, 1fr))
+  &.g-3
+    grid-template-columns repeat(3, minmax(0, 1fr))
+  &.g-4
+    grid-template-columns repeat(4, minmax(0, 1fr))
+  &.g-main
+    grid-template-columns minmax(0, 2fr) minmax(0, 1fr)
+  @media (max-width: 900px)
+    grid-template-columns 1fr !important
+
+.span-2
+  grid-column span 2
+
+// ── panels ──
+.panel
+  background panel
+  border 1px solid line
+  border-radius radius
+  box-shadow shadow
+  min-width 0
+  margin-bottom 14px
+
+.grid > .panel
+  margin-bottom 0
+
+.panel-head
+  display flex
+  align-items center
+  justify-content space-between
+  gap 10px
+  padding 11px 16px
+  border-bottom 1px solid line
+  h2
+    display flex
+    align-items center
+    gap 8px
+
+.panel-badge
+  font-size 11px
+  font-weight 600
+  padding 0 7px
+  border-radius 999px
+  background off-soft
+  color muted
+
+.panel-actions
+  display flex
+  gap 6px
+  align-items center
+
+.panel-body
+  padding 14px 16px
+  > :last-child
+    margin-bottom 0
+  > .tablewrap:only-child
+    margin -14px -16px
+    border 0
+    border-radius 0 0 radius radius
+    box-shadow none
+
+.compact
+  .panel-body
+    padding 10px 12px
+  .content
+    padding 16px
+  td, th
+    padding 5px 9px
+
+// ── KPI tiles ──
+.kpis
+  display grid
+  grid-template-columns repeat(auto-fit, minmax(170px, 1fr))
+  gap 14px
+  margin-bottom 14px
+
+.kpi
+  background panel
+  border 1px solid line
+  border-radius radius
+  box-shadow shadow
+  padding 13px 16px
+  min-width 0
+
+.kpi-label
+  font-size 11px
+  text-transform uppercase
+  letter-spacing .07em
+  color muted
+  font-weight 600
+
+.kpi-value
+  font-size 26px
+  font-weight 700
+  line-height 1.2
+  margin 3px 0 2px
+  font-variant-numeric tabular-nums
+  overflow-wrap anywhere
+
+.kpi-sub
+  font-size 12px
+  color muted
+
+.kpi .gauge
+  margin-top 8px
+
+// ── tones ──
+.tone-ok
+  background ok
+  stroke ok
+.tone-warn
+  background warn
+  stroke warn
+.tone-bad
+  background bad
+  stroke bad
+.tone-info
+  background info
+  stroke info
+.tone-off
+  background off
+  stroke off
+.tone-accent
+  background accent
+  stroke accent
+
+.tone-text-ok
+  color ok
+.tone-text-warn
+  color warn
+.tone-text-bad
+  color bad
+.tone-text-info
+  color info
+.tone-text-off
+  color muted
+
+// ── meters ──
+.donut
+  position relative
+  width 148px
+  height 148px
+  flex none
+
+.donut-svg
+  width 100%
+  height 100%
+  transform rotate(-90deg)
+  circle
+    fill none
+    stroke-width 13
+
+.donut-track
+  stroke off-soft
+
+.donut-seg
+  background none
+  transition stroke-dasharray .4s ease
+
+.donut-center
+  position absolute
+  inset 0
+  display flex
+  flex-direction column
+  align-items center
+  justify-content center
+  text-align center
+
+.donut-value
+  font-size 26px
+  font-weight 750
+  line-height 1
+  font-variant-numeric tabular-nums
+
+.donut-sub
+  font-size 11px
+  color muted
+  margin-top 4px
+  max-width 96px
+
+.health-row
+  display flex
+  gap 18px
+  align-items center
+  flex-wrap wrap
+
+.stack
+  display flex
+  height 10px
+  border-radius 999px
+  overflow hidden
+  background off-soft
+  gap 2px
+
+.stack-seg
+  min-width 4px
+
+.legend
+  list-style none
+  padding 0
+  margin 10px 0 0
+  display flex
+  flex-wrap wrap
+  gap 4px 14px
+  font-size 12px
+
+.legend-item
+  display flex
+  align-items center
+  gap 6px
+
+.swatch
+  width 9px
+  height 9px
+  border-radius 3px
+
+.legend-label
+  color ink2
+
+.legend-value
+  font-weight 650
+  font-variant-numeric tabular-nums
+
+.columns
+  width 100%
+  height 56px
+  display block
+  .col
+    fill accent
+    opacity .85
+    &.empty
+      fill line2
+      opacity 1
+    &.mark
+      fill info
+
+.axis
+  display flex
+  justify-content space-between
+  font-size 11px
+  color muted
+  margin-top 4px
+
+.barlist
+  display flex
+  flex-direction column
+  gap 9px
+
+.barrow
+  display grid
+  grid-template-columns minmax(90px, 160px) 1fr auto
+  gap 10px
+  align-items center
+  font-size 13px
+  &.hl .barrow-label
+    font-weight 650
+
+.barrow-label
+  overflow hidden
+  text-overflow ellipsis
+  white-space nowrap
+
+.barrow-note
+  margin-left 6px
+  font-size 11px
+  color muted
+
+.barrow-track, .gauge
+  height 8px
+  border-radius 999px
+  background off-soft
+  overflow hidden
+
+.barrow-fill, .gauge-fill
+  height 100%
+  border-radius 999px
+  transition width .4s ease
+
+.barrow-value
+  font-variant-numeric tabular-nums
+  color muted
+  font-size 12px
+
+// ── banners & toasts ──
+.banner
+  padding 10px 14px
+  border-radius radius-sm
+  margin-bottom 14px
+  border 1px solid transparent
+  &.warn
+    background warn-soft
+    color warn
+  &.bad
+    background bad-soft
+    color bad
+    font-family mono
+    font-size 12.5px
+  &.good
+    background ok-soft
+    color ok
+  &.info
+    background info-soft
+    color info
+
+.toasts
+  position fixed
+  right 18px
+  bottom 18px
+  display flex
+  flex-direction column
+  gap 8px
+  z-index 50
+
+.toast
+  background panel
+  border 1px solid line2
+  box-shadow 0 8px 24px rgba(0, 0, 0, .18)
+  border-radius radius-sm
+  padding 10px 14px
+  max-width 360px
+  font-size 13px
+  animation toast-in .2s ease
+  button
+    margin-left 8px
+
+@keyframes toast-in
+  from
+    transform translateY(8px)
+    opacity 0
+  to
+    transform none
+    opacity 1
+
+// ── tables ──
+.tablewrap
+  overflow-x auto
+  background panel
+  border 1px solid line
+  border-radius radius
+  box-shadow shadow
+
+table
+  border-collapse collapse
+  width 100%
+
+th, td
+  text-align left
+  padding 8px 12px
+  border-bottom 1px solid line
+  vertical-align top
+
+th
+  font-size 11px
+  text-transform uppercase
+  letter-spacing .06em
+  color muted
+  font-weight 600
+  background panel2
+  position sticky
+  top 0
+
+tbody tr:last-child td
+  border-bottom 0
+
+tbody tr:hover td
+  background color-mix(in srgb, panel2 70%, transparent)
+
+td.path
+  font-family mono
+  font-size 12.5px
+  overflow-wrap anywhere
+
+td.num, th.num
+  text-align right
+  font-variant-numeric tabular-nums
+
+td.center, th.center
+  text-align center
+
+th .pill
+  text-transform none
+  letter-spacing 0
+
+th.this, td.this
+  background color-mix(in srgb, accent 8%, transparent)
+
+tr.hidden
+  display none
+
+tfoot td
+  font-weight 650
+  background panel2
+
+// ── chips & pills ──
+.chip
+  display inline-flex
+  align-items center
+  gap 4px
+  padding 1px 8px
+  border-radius 999px
+  font-size 11.5px
+  font-weight 600
+  white-space nowrap
+  .glyph
+    font-family mono
+  &.ok
+    background ok-soft
+    color ok
+  &.todo
+    background warn-soft
+    color warn
+  &.bad
+    background bad-soft
+    color bad
+  &.off
+    background off-soft
+    color off
+  &.info
+    background info-soft
+    color info
+
+.pill
+  display inline-block
+  padding 0 7px
+  margin 0 4px 3px 0
+  border-radius 5px
+  font-size 11.5px
+  border 1px solid line2
+  font-family mono
+  color ink2
+  &.only
+    border-color accent
+    color accent
+  &.except
+    border-color bad
+    color bad
+  &.struck
+    opacity .5
+    text-decoration line-through
+
+.dots
+  display inline-flex
+  gap 3px
+  .dot
+    width 9px
+    height 9px
+    border-radius 50%
+    background line2
+    &.on
+      background ok
+
+.yes
+  color ok
+  font-weight 700
+
+.no
+  color off
+
+.reason
+  font-size 12px
+  color muted
+
+// ── buttons & forms ──
+.btn
+  display inline-flex
+  align-items center
+  gap 6px
+  padding 6px 13px
+  border-radius radius-sm
+  border 1px solid line2
+  background panel
+  color ink
+  font inherit
+  font-weight 550
+  cursor pointer
+  text-decoration none
+  white-space nowrap
+  &:hover
+    border-color accent
+    text-decoration none
+  &:disabled
+    opacity .5
+    cursor not-allowed
+  .icon
+    width 15px
+    height 15px
+  kbd
+    margin-left 2px
+  &.primary
+    background accent
+    border-color accent
+    color accent-ink
+    &:hover
+      filter brightness(1.08)
+  &.danger
+    color bad
+    border-color color-mix(in srgb, bad 45%, transparent)
+    &:hover
+      background bad-soft
+  &.ghost
+    background transparent
+    border-color transparent
+    color ink2
+    &:hover
+      background panel
+      border-color line
+  &.small
+    padding 3px 10px
+    font-size 12.5px
+  &.icon-only
+    padding 4px 7px
+  &.running
+    background info-soft
+    color info
+    border-color transparent
+
+.actions
+  display flex
+  gap 8px
+  align-items center
+  flex-wrap wrap
+  margin-top 14px
+
+.field
+  margin-bottom 13px
+  label
+    display block
+    font-size 12.5px
+    font-weight 600
+    color ink2
+    margin-bottom 4px
+
+.input, input[type=text], select, textarea
+  width 100%
+  padding 7px 10px
+  border-radius radius-sm
+  border 1px solid line2
+  background panel2
+  color ink
+  font-family mono
+  font-size 12.5px
+  &:focus
+    outline 2px solid accent
+    outline-offset -1px
+
+select
+  font-family sans
+
+input[readonly]
+  opacity .6
+
+form.inline
+  display flex
+  gap 8px
+  align-items center
+  margin-top 10px
+  flex-wrap wrap
+  input[type=text]
+    flex 1
+    min-width 160px
+    width auto
+
+label.check
+  display flex
+  gap 8px
+  align-items flex-start
+  margin 8px 0 2px
+
+// a checkbox drawn as a switch
+.switch
+  display flex
+  gap 12px
+  align-items flex-start
+  margin 4px 0 14px
+  cursor pointer
+
+.switch-input
+  position absolute
+  opacity 0
+  pointer-events none
+
+.switch-track
+  flex none
+  width 36px
+  height 20px
+  border-radius 999px
+  background line2
+  position relative
+  transition background .15s
+  margin-top 1px
+
+.switch-thumb
+  position absolute
+  top 2px
+  left 2px
+  width 16px
+  height 16px
+  border-radius 50%
+  background panel
+  box-shadow 0 1px 2px rgba(0, 0, 0, .3)
+  transition transform .15s
+
+.switch-input:checked + .switch-track
+  background accent
+  .switch-thumb
+    transform translateX(16px)
+
+.switch-input:focus-visible + .switch-track
+  outline 2px solid accent
+  outline-offset 2px
+
+.switch-text
+  display flex
+  flex-direction column
+
+.segmented
+  display inline-flex
+  border 1px solid line2
+  border-radius radius-sm
+  overflow hidden
+  label
+    margin 0
+    cursor pointer
+  input
+    position absolute
+    opacity 0
+    pointer-events none
+  span
+    display block
+    padding 5px 12px
+    font-size 12.5px
+    font-weight 550
+    color ink2
+    border-right 1px solid line2
+  label:last-child span
+    border-right 0
+  input:checked + span
+    background accent
+    color accent-ink
+  input:focus-visible + span
+    outline 2px solid accent
+    outline-offset -2px
+
+.filters
+  display flex
+  gap 10px
+  align-items center
+  flex-wrap wrap
+  margin-bottom 12px
+  .input
+    max-width 280px
+  .count
+    margin-left auto
+    color muted
+    font-size 12px
+
+// ── key/value, lists, code ──
+dl.kv
+  display grid
+  grid-template-columns max-content 1fr
+  gap 7px 18px
+  margin 0
+  dt
+    color muted
+    font-size 12.5px
+  dd
+    margin 0
+    overflow-wrap anywhere
+
+ul.files
+  list-style none
+  padding 0
+  margin 0
+  columns 2
+  font-family mono
+  font-size 12.5px
+  li
+    padding 1px 0
+  @media (max-width: 900px)
+    columns 1
+
+ul.plain
+  list-style none
+  padding 0
+  margin 0
+  li
+    padding 6px 0
+    border-bottom 1px solid line
+    &:last-child
+      border-bottom 0
+
+details
+  margin-bottom 8px
+
+summary
+  cursor pointer
+
+pre
+  background panel2
+  border 1px solid line
+  border-radius radius-sm
+  padding 12px 14px
+  overflow-x auto
+  font-family mono
+  font-size 12.5px
+  line-height 1.5
+  margin 0
+  .add
+    background add-bg
+    display block
+  .del
+    background del-bg
+    display block
+  .hunk
+    color muted
+    display block
+
+// a terminal: always dark, whatever the theme, because that is what a
+// transcript of commands looks like everywhere else
+.term
+  background term-bg
+  color term-ink
+  border-color #000
+  max-height 460px
+  overflow auto
+  white-space pre-wrap
+  word-break break-word
+  .note
+    color #8fb4ff
+  .cmd
+    color #7ee0a4
+  .err
+    color #ff9a90
+
+textarea.code
+  height 68vh
+  padding 12px 14px
+  background panel
+  line-height 1.45
+  tab-size 4
+  white-space pre
+  resize vertical
+
+.monaco-host
+  display none
+  height 68vh
+  border 1px solid line
+  border-radius radius
+  overflow hidden
+
+// ── health checks ──
+.checks
+  list-style none
+  padding 0
+  margin 0
+
+.check
+  display grid
+  grid-template-columns 22px 1fr
+  gap 4px 10px
+  padding 9px 0
+  border-bottom 1px solid line
+  &:last-child
+    border-bottom 0
+
+.check-mark
+  width 20px
+  height 20px
+  border-radius 50%
+  display grid
+  place-items center
+  font-size 12px
+  font-weight 800
+
+.lvl-ok .check-mark
+  background ok-soft
+  color ok
+
+.lvl-info .check-mark
+  background info-soft
+  color info
+
+.lvl-warn .check-mark
+  background warn-soft
+  color warn
+
+.lvl-fail .check-mark
+  background bad-soft
+  color bad
+
+.check-name
+  font-weight 600
+
+.check-detail
+  grid-column 2
+  font-size 12.5px
+  color muted
+  overflow-wrap anywhere
+
+.check-fix
+  grid-column 2
+  font-size 12.5px
+  color ink2
+  &::before
+    content "→ "
+    color accent
+
+.area-tag
+  font-size 10.5px
+  text-transform uppercase
+  letter-spacing .07em
+  color muted
+  margin-left 6px
+  font-weight 600
+
+// ── sync steps ──
+.steps
+  list-style none
+  padding 0
+  margin 0
+  display grid
+  grid-template-columns repeat(5, minmax(0, 1fr))
+  gap 8px
+  @media (max-width: 900px)
+    grid-template-columns 1fr
+
+.step
+  border 1px solid line
+  border-radius radius-sm
+  padding 10px 12px
+  background panel2
+  position relative
+  .step-name
+    font-weight 650
+    text-transform capitalize
+    display flex
+    align-items center
+    gap 7px
+  .step-note
+    font-size 12px
+    color muted
+    margin-top 3px
+    overflow-wrap anywhere
+  &.running
+    border-color info
+    background info-soft
+  &.done
+    border-color color-mix(in srgb, ok 45%, transparent)
+  &.failed
+    border-color bad
+    background bad-soft
+  &.skipped
+    opacity .6
+
+.step-dot
+  width 10px
+  height 10px
+  border-radius 50%
+  background line2
+
+.running .step-dot
+  background info
+  animation pulse 1s ease-in-out infinite alternate
+
+.done .step-dot
+  background ok
+
+.failed .step-dot
+  background bad
+
+@keyframes pulse
+  from
+    opacity 1
+  to
+    opacity .35
+
+.spinner
+  display inline-block
+  width 12px
+  height 12px
+  border 2px solid currentColor
+  border-right-color transparent
+  border-radius 50%
+  animation spin .7s linear infinite
+  vertical-align -1px
+
+@keyframes spin
+  to
+    transform rotate(360deg)
+
+.plan-step
+  display grid
+  grid-template-columns 30px 1fr
+  gap 12px
+  padding 12px 0
+  border-bottom 1px solid line
+  &:last-child
+    border-bottom 0
+
+.plan-num
+  width 28px
+  height 28px
+  border-radius 50%
+  display grid
+  place-items center
+  background accent-soft
+  color accent
+  font-weight 750
+
+.skip .plan-num
+  background off-soft
+  color off
+
+.plan-title
+  font-weight 650
+  margin-bottom 3px
+
+// ── palette ──
+dialog.palette
+  width unquote("min(620px, 92vw)")
+  padding 0
+  border 1px solid line2
+  border-radius 12px
+  background panel
+  color ink
+  box-shadow 0 24px 60px rgba(0, 0, 0, .35)
+  margin-top 12vh
+  &::backdrop
+    background rgba(10, 12, 16, .45)
+
+.palette-input
+  border 0 !important
+  border-bottom 1px solid line !important
+  border-radius 0 !important
+  padding 14px 16px !important
+  font-size 15px !important
+  background panel !important
+  font-family sans !important
+  &:focus
+    outline none !important
+
+.palette-list
+  list-style none
+  margin 0
+  padding 6px
+  max-height 50vh
+  overflow-y auto
+  li a
+    display flex
+    justify-content space-between
+    gap 12px
+    padding 7px 10px
+    border-radius radius-sm
+    color ink
+    &:hover
+      text-decoration none
+  li.sel a
+    background accent-soft
+    color accent
+  .p-kind
+    font-size 10.5px
+    text-transform uppercase
+    letter-spacing .07em
+    color muted
+    margin-right 8px
+  .p-hint
+    color muted
+    font-size 12px
+    font-family mono
+    overflow hidden
+    text-overflow ellipsis
+    white-space nowrap
+    max-width 50%
+
+.palette-foot
+  padding 7px 14px
+  font-size 11.5px
+  color muted
+  border-top 1px solid line
+
+// ── misc ──
+.icon
+  width 16px
+  height 16px
+  vertical-align -3px
+
+.empty
+  padding 26px
+  text-align center
+  color muted
+
+.split
+  display flex
+  justify-content space-between
+  align-items baseline
+  gap 10px
+
+.stat-line
+  display flex
+  gap 16px
+  flex-wrap wrap
+  font-size 12.5px
+  color muted
+  b
+    color ink
+    font-variant-numeric tabular-nums
+
+.hash
+  font-family mono
+  font-size 12px
+  color accent
+
+.tag-cloud
+  display flex
+  flex-wrap wrap
+  gap 4px

@@ -1,0 +1,64 @@
+# cfgsync manifest — the single record of what this repo holds and which
+# machines consume which parts.
+#
+#   cfgsync status     what is linked, drifted, missing or skipped here
+#   cfgsync apply      create/repair the links this machine should have
+#
+# ── Machines ────────────────────────────────────────────────────────────
+# A machine is matched by its short hostname, or by the name set with
+# `cfgsync machine <name>`.
+
+[machines.laptop]
+tags = ["personal", "mac", "editor"]
+
+# A placeholder, written before that machine's hostname was known.
+[machines.workbox]   # rename with `cfgsync machine --claim workbox`
+tags = [
+  "work",
+  "mac",
+]
+
+[machines."build server"]
+tags = []
+
+
+# ── Items ───────────────────────────────────────────────────────────────
+# src   path inside this repo (file or directory)
+# dst   where it is linked on the machine; ~ expands to $HOME
+
+# git — one shared .gitconfig with the identity chosen by tag.
+[[item]]
+src = "git/.gitconfig"
+dst = "~/.gitconfig"
+
+[[item]]
+src = "git/identity-personal"
+dst = "~/.config/git/identity"
+tags = ["personal"]
+
+[[item]]
+src = "git/identity-work"   # trailing comment on a key
+dst = "~/.config/git/identity"
+tags = ["work"]
+
+# editor
+[[item]]
+src = "editor"
+dst = "~/.config/editor"
+tags = ["editor"]
+except = ["build server"]
+
+[[item]]
+src = "shell/aliases"
+dst = "~/.config/shell/aliases"
+
+[[item]]
+src = "shell/layers/work"
+dst = "~/.config/shell/layers.d/work"
+tags = ["work"]
+
+[[item]]
+src = "shell/layers/laptop-only"
+dst = "~/.config/shell/layers.d/laptop"
+only = ["laptop"]
+# a comment that ends the file, after the last item

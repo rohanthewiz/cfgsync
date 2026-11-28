@@ -1,0 +1,6 @@
+# Built binary, from `go build ./cmd/cfgsync` at the repo root.
+/cfgsync
+.DS_Store
+.idea/
+# A local editor's history directory.
+.ced/
