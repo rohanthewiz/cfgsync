@@ -80,6 +80,10 @@ type Heartbeat struct {
 	Machine  string `json:"machine"`   // the name it goes by, and the file's name
 	Hostname string `json:"hostname"`  // `hostname -s`, which may differ from Machine
 	NameFrom string `json:"name_from"` // Env.MachineSource
+	// MachineID tells apart two machines that go by the same name (see
+	// machineid.go). Empty in files written before IDs existed, and on a
+	// machine that has none; either way it then proves nothing.
+	MachineID string `json:"machine_id,omitempty"`
 	// InManifest is false for a machine with no [machines] entry. Its
 	// heartbeat is how its real hostname reaches the other machines, which
 	// is what an entry written in advance (workmac) needs to be claimed by.
@@ -127,7 +131,7 @@ func buildHeartbeat(e *Env, now time.Time) (*Heartbeat, error) {
 	mach, known := e.Man.Machines[e.Machine]
 
 	h := &Heartbeat{
-		Format: heartbeatFormat, Machine: e.Machine, Hostname: host, NameFrom: e.MachineSource,
+		Format: heartbeatFormat, Machine: e.Machine, Hostname: host, NameFrom: e.MachineSource, MachineID: e.MachineID(),
 		InManifest: known, Tags: mach.Tags, Synced: now.UTC().Truncate(time.Second),
 		Build: version.Current(), Items: []HeartbeatItem{},
 	}
@@ -185,11 +189,76 @@ func validMachineFileName(name string) bool {
 	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) && !strings.ContainsRune(name, 0)
 }
 
+// readHeartbeat reads machines/<name>.json. A missing file is (nil, nil).
+func readHeartbeat(e *Env, name string) (*Heartbeat, error) {
+	if !validMachineFileName(name) {
+		return nil, nil
+	}
+	data, err := os.ReadFile(filepath.Join(e.Repo, filepath.FromSlash(HeartbeatPath(name))))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var h Heartbeat
+	if err := json.Unmarshal(data, &h); err != nil {
+		return nil, err
+	}
+	return &h, nil
+}
+
+// NameClash is the heartbeat another machine left under name: the file
+// machines/<name>.json, when it carries a machine ID that is not this
+// machine's. nil means no clash is known — no file, an unreadable one, one
+// without an ID, or no ID here to compare with. "Cannot tell" is never
+// reported as a clash: the checks built on this refuse things, and a false
+// refusal would be worse than the silence it replaces.
+func NameClash(e *Env, name string) *Heartbeat {
+	h, err := readHeartbeat(e, name)
+	if err != nil || h == nil || h.MachineID == "" {
+		return nil
+	}
+	if mine := e.MachineID(); mine == "" || mine == h.MachineID {
+		return nil
+	}
+	return h
+}
+
+// ErrNameTaken is wrapped by every refusal caused by a NameClash.
+var ErrNameTaken = errors.New("another machine goes by this name")
+
+// NameTakenError words a clash for the person at this machine: who else is
+// using the name, and how to get out of it. The last sentence covers the
+// one innocent way to get here — this machine itself, before its state was
+// reset on a platform without a stable identifier.
+func NameTakenError(name string, other *Heartbeat) error {
+	return fmt.Errorf("%w: %q already reports from another machine (hostname %s, last synced %s). "+
+		"Give this machine a name of its own: `cfgsync machine <name> --tags …`. "+
+		"If that heartbeat is really this machine's, from before its local state was reset, delete %s and sync again",
+		ErrNameTaken, name, orUnknown(other.Hostname), Ago(other.Synced), HeartbeatPath(name))
+}
+
+func orUnknown(s string) string {
+	if s == "" {
+		return "unknown"
+	}
+	return s
+}
+
 // writeHeartbeat writes this machine's heartbeat if the gate lets it, and
 // reports whether it did.
+//
+// It refuses to overwrite another machine's heartbeat (NameClash): that
+// file is the other machine's only report, and two machines rewriting one
+// file would make each sync undo the other's — or conflict on it. The sync
+// carries on without a heartbeat and says why.
 func writeHeartbeat(e *Env, now time.Time) (changed bool, err error) {
 	if !validMachineFileName(e.Machine) {
 		return false, serr.New("machine name cannot be used as a file name", "machine", e.Machine)
+	}
+	if other := NameClash(e, e.Machine); other != nil {
+		return false, NameTakenError(e.Machine, other)
 	}
 	next, err := buildHeartbeat(e, now)
 	if err != nil {
@@ -351,13 +420,50 @@ func (f FleetMachine) BuildNote() string {
 	}
 }
 
+// earlierNames finds heartbeat files left under a name a machine no longer
+// uses, keyed by file name, valued with the name it goes by now. A machine
+// renamed in the manifest starts writing machines/<new>.json, but nothing
+// removes machines/<old>.json on the other clones, and the old file would
+// otherwise read as a machine reporting without a manifest entry.
+//
+// Same machine ID, different names: the file synced most recently is the
+// current one. A file with this machine's own ID is an earlier name of this
+// machine even before this machine's new file exists.
+func earlierNames(fleet []FleetMachine, mine, me string) map[string]string {
+	newest := map[string]FleetMachine{} // machine ID → its most recent file
+	for _, f := range fleet {
+		if f.Beat == nil || f.Beat.MachineID == "" {
+			continue
+		}
+		if cur, ok := newest[f.Beat.MachineID]; !ok || f.Beat.Synced.After(cur.Beat.Synced) {
+			newest[f.Beat.MachineID] = f
+		}
+	}
+	out := map[string]string{}
+	for _, f := range fleet {
+		if f.This || f.Beat == nil || f.Beat.MachineID == "" {
+			continue
+		}
+		id := f.Beat.MachineID
+		switch {
+		case id == mine:
+			out[f.Name] = me
+		case newest[id].Name != f.Name:
+			out[f.Name] = newest[id].Name
+		}
+	}
+	return out
+}
+
 // fleetChecks are Doctor's view of the fleet. This machine is left out:
 // its own sync and binary have sharper checks of their own (the remote and
 // install areas), which read the live state rather than a report of it.
 func fleetChecks(e *Env, now time.Time) []Check {
-	var silent, stale, old, unknownBuild, unlisted, broken []string
+	var silent, stale, old, unknownBuild, unlisted, broken, earlier []string
 	others := 0
-	for _, f := range Fleet(e) {
+	fleet := Fleet(e)
+	former := earlierNames(fleet, e.MachineID(), e.Machine)
+	for _, f := range fleet {
 		if !f.This {
 			others++
 		}
@@ -369,6 +475,12 @@ func fleetChecks(e *Env, now time.Time) []Check {
 			continue
 		case f.Beat == nil:
 			silent = append(silent, f.Name)
+			continue
+		case former[f.Name] != "":
+			// Not a machine at all, so none of the checks below apply:
+			// reporting it as unlisted or stale would send the person
+			// looking for a machine that does not exist.
+			earlier = append(earlier, fmt.Sprintf("%s (now %s)", HeartbeatPath(f.Name), former[f.Name]))
 			continue
 		}
 		if !f.InManifest {
@@ -387,6 +499,11 @@ func fleetChecks(e *Env, now time.Time) []Check {
 
 	var out []Check
 	add := func(c Check) { out = append(out, c) }
+	if len(earlier) > 0 {
+		add(Check{Area: "fleet", Name: "Every heartbeat is under a machine's current name", Level: CheckInfo,
+			Detail: strings.Join(earlier, "; ") + ": left behind when a machine was renamed; its newer heartbeat carries the same machine ID",
+			Fix:    "Delete the old file (git rm it) and sync"})
+	}
 	if len(broken) > 0 {
 		add(Check{Area: "fleet", Name: "Every heartbeat file can be read", Level: CheckWarn,
 			Detail: strings.Join(broken, "; "),

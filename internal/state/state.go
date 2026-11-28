@@ -71,6 +71,9 @@ import (
 const (
 	KeyMachine = "machine"
 	KeyRepo    = "repo"
+	// KeyMachineID is this machine's random ID, for platforms that offer no
+	// stable identifier of their own (see core.MachineID).
+	KeyMachineID = "machine_id"
 	// KeyUIToken is the access token for `cfgsync serve`. Persisted so the
 	// browser's cookie (and a bookmark) keeps working across restarts.
 	KeyUIToken = "ui_token"

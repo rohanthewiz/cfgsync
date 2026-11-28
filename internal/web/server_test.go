@@ -52,7 +52,13 @@ func testServer(t *testing.T) (*rweb.Server, []rweb.Header) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(srv.hub.Close)
+	t.Cleanup(func() {
+		srv.hub.Close()
+		// A POST leaves a top-bar refresh running, which opens state under
+		// the temporary $HOME; t.TempDir's removal (registered earlier, so
+		// run later) would race it and fail with "directory not empty".
+		srv.background.Wait()
+	})
 	return s, []rweb.Header{{Key: "Host", Value: "127.0.0.1:7499"}, {Key: "Cookie", Value: cookieName + "=" + srv.currentToken()}}
 }
 

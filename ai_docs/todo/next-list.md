@@ -38,7 +38,7 @@ collide: this one continues from N-037.
 - If an item's text stops being true, correct it in place; keep its ID and
   `raised`.
 
-**Next ID:** N-039
+**Next ID:** N-041
 
 ## Open
 
@@ -174,9 +174,18 @@ collide: this one continues from N-037.
 - **N-038** · raised `2026-1127-2000-cfgsync-split` · value low
   Prebuilt binaries (GitHub releases, e.g. GoReleaser) so a machine without
   Go can install cfgsync. Today the only install path is `go install`, which
-  needs Go 1.26+; for a friend who does not write Go that is the biggest
-  hurdle. It would also retire hand-maintained no-Go bootstrap scripts like
+  needs Go (1.21 or later, which fetches the 1.26 toolchain itself); for a
+  friend who does not write Go that is the biggest hurdle. It would also retire hand-maintained no-Go bootstrap scripts like
   the one the original config repo kept.
+
+- **N-040** · raised `2026-1127-2057-machine-id-name-clash` · value low
+  Machines cloned from one disk image share a platform identifier — Linux's
+  `/etc/machine-id` is copied with the image unless it is reset — so their
+  machine IDs agree and two of them under one name are not detected
+  (`core.MachineID`). Not met in practice yet: the machines in use are
+  separate installs. Options if it is: a `CFGSYNC_MACHINE_ID` override, or
+  mixing a random per-state value into the hash (which would bring back the
+  false alarm after a state reset that the platform identifier avoids).
 
 ## Validate
 
@@ -207,6 +216,20 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-039** · raised `2026-1127-2057-machine-id-name-clash` · closed
+  2026-11-27, `2026-1127-2057-machine-id-name-clash` — two machines under one name are detected.
+  Raised and done in one session, after two MacBook Airs turned out to share
+  the hostname `MacBook-Air`. Heartbeats carry a machine ID (`core.MachineID`:
+  a hash of the macOS hardware UUID or Linux `/etc/machine-id`, else random
+  in state). `core.NameClash` compares; sync then leaves the other machine's
+  heartbeat alone (step failed, sync carries on); `status` notes it; Health
+  warns ("No other machine goes by this name"); `RegisterMachine`,
+  `ClaimMachine`, `SetMachineName` and a rename of this machine's entry
+  refuse a name in use (`ErrNameTaken`). Renaming this machine removes its
+  own heartbeat under the old name, and Health reports such files left on
+  other clones instead of calling them unlisted machines. Tested in
+  `machineid_test.go` and end to end with the built binary.
 
 - **N-031** · raised `2026-1125-1436-reliability-review` · closed
   2026-11-27, `2026-1127-2000-cfgsync-split` — the unknown-key error now names both causes: "a typo,

@@ -64,8 +64,14 @@ func Doctor(e *Env, r *StatusReport) []Check {
 	// which is a failure — and it can happen with state available, when
 	// only the read of the name failed.
 	if e.St == nil {
+		// Open always records why state is missing, but an Env built by
+		// hand (Init's probe, tests) may not, so the cause is optional.
+		why := "cause not recorded"
+		if e.IdentityErr != nil {
+			why = e.IdentityErr.Error()
+		}
 		add(Check{Area: "machine", Name: "Local state is available", Level: CheckWarn,
-			Detail: "the state database could not be opened, so the log and the preferences are unavailable: " + e.IdentityErr.Error(),
+			Detail: "the state database could not be opened, so the log and the preferences are unavailable: " + why,
 			Fix:    e.IdentityAdvice()})
 	} else {
 		add(Check{Area: "machine", Name: "Local state is available", Detail: e.Link.ShortDst(state.DefaultPath(e.Home))})
@@ -75,6 +81,17 @@ func Doctor(e *Env, r *StatusReport) []Check {
 			Detail: "a name set with `cfgsync machine` is kept in local state, which could not be read; " + r.Machine +
 				" is the hostname, shown as a guess. Apply and sync are refused until the name is known",
 			Fix: e.IdentityAdvice()})
+	}
+
+	// Two machines under one name (two Macs that share a hostname) share an
+	// entry nobody chose to share, and only one of them can keep a heartbeat.
+	if other := NameClash(e, e.Machine); other != nil {
+		add(Check{Area: "machine", Name: "No other machine goes by this name", Level: CheckWarn,
+			Detail: fmt.Sprintf("%s is another machine's heartbeat (hostname %s, last synced %s). Both machines take %s's items, "+
+				"and this one's heartbeat is not written", HeartbeatPath(e.Machine), orUnknown(other.Hostname), Ago(other.Synced), e.Machine),
+			Fix: "Give one of them a name of its own: cfgsync machine <name> --tags … on that machine"})
+	} else if id := e.MachineID(); id != "" {
+		add(Check{Area: "machine", Name: "No other machine goes by this name", Detail: "machine ID " + id})
 	}
 
 	// ── links ──

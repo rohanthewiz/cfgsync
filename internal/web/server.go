@@ -77,6 +77,11 @@ type server struct {
 	repo    string // the repo found at startup; the watcher's fingerprint root
 	started time.Time
 
+	// background tracks the top-bar refreshes started after an action (see
+	// page). They open the state database, so whoever tears the server down
+	// — the tests, removing a temporary $HOME — must wait for them first.
+	background sync.WaitGroup
+
 	// mu serialises request handling. Each request opens its own core.Env —
 	// so every page reflects the manifest and links as they are right now,
 	// including edits made by the CLI or an editor while we run — and the
@@ -364,7 +369,7 @@ func (srv *server) page(h func(ctx rweb.Context, e *core.Env) error) rweb.Handle
 		// as soon as the lock is free rather than waiting for the watcher's
 		// next round. Deferred before the unlock, so it runs after it.
 		if ctx.Request().Method() != "GET" {
-			defer func() { go srv.refreshPulse() }()
+			defer srv.background.Go(srv.refreshPulse)
 		}
 		defer srv.mu.Unlock()
 

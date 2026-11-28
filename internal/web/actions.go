@@ -192,31 +192,16 @@ func doMachine(ctx rweb.Context, e *core.Env) error {
 		msg = "This machine now goes by " + e.Machine + "."
 	case "register":
 		// `cfgsync machine --tags`: add this machine's entry, or retag it.
-		// Like "claim" below it writes this machine's name into the shared
-		// manifest, so the name must be known rather than guessed.
-		if err = e.RequireIdentity(); err != nil {
-			break
-		}
-		tags := core.SplitList(req.FormValue("tags"))
-		if _, exists := e.Man.Machines[e.Machine]; exists {
-			err = core.SetMachineTags(e, e.Machine, tags)
-		} else {
-			err = core.AddMachine(e, e.Machine, tags)
-		}
+		// The checks (name known, not another machine's) live in core, so
+		// the CLI and this page refuse alike.
+		err = core.RegisterMachine(e, core.SplitList(req.FormValue("tags")))
 		msg = "Registered " + e.Machine + ". The dashboard shows what apply would now link."
 	case "claim":
 		// `cfgsync machine --claim <entry>`: rename a placeholder entry to
 		// this machine's name, keeping its tags and every only/except that
 		// names it — rather than adding a second, detached entry.
-		if err = e.RequireIdentity(); err != nil {
-			break
-		}
-		if name == e.Machine {
-			err = serr.New("this machine already goes by that name; nothing to claim", "entry", name)
-			break
-		}
 		me := e.Machine
-		err, msg = core.RenameMachine(e, name, me), "Claimed "+name+": it is now "+me+", tags and only/except references kept."
+		err, msg = core.ClaimMachine(e, name), "Claimed "+name+": it is now "+me+", tags and only/except references kept."
 	default:
 		err = serr.New("unknown machine action", "action", req.FormValue("action"))
 	}

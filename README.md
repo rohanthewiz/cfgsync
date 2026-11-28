@@ -82,6 +82,12 @@ both called `MacBook-Pro`), give the machine a name in the same step:
 `cfgsync machine laptop --tags work,mac`. The name is stored on the machine,
 not in the repo.
 
+Two machines must not share a name: they would share one manifest entry
+and one heartbeat file. cfgsync notices when the name a machine goes by is
+already another machine's (see *Heartbeats*) and refuses to register,
+claim or rename under it; the second machine is told to pick a name of its
+own.
+
 If the manifest already has a stand-in entry for this machine, written from
 another machine before its real name was known, take it over rather than
 adding a second one; it keeps its tags and every `only`/`except` that refers
@@ -225,6 +231,20 @@ so heartbeats never conflict. The file is rewritten only when something
 besides its timestamp changed, or once a week otherwise; a machine counts as
 stale after 14 days.
 
+**Machine IDs.** Each heartbeat also carries a machine ID, so two machines
+that go by the same name — two Macs that share a hostname, typically — can
+be told apart. It is a hash of the OS's own machine identifier (the
+hardware UUID on macOS, `/etc/machine-id` on Linux), so the repo never holds
+the identifier itself and the ID survives a reset of cfgsync's state;
+elsewhere it is random and kept in local state. When `machines/<name>.json`
+was written by a machine with another ID, this machine's sync leaves that
+file alone (the heartbeat step says why; the rest of the sync goes ahead),
+`status` and Health say so, and registering, claiming or taking that name
+is refused. Renaming a machine, on that machine, removes its heartbeat
+under the old name, and Health points out any such file left behind. A
+heartbeat without an ID, written by an older cfgsync, is never taken for a
+clash.
+
 ## The web app
 
 `cfgsync serve` is the control panel, and can be the main way to use
@@ -237,7 +257,7 @@ it, after which the plain address works and can be bookmarked.
 | Page | What it does |
 | --- | --- |
 | Dashboard | headline numbers (links in place, uncommitted, ↑↓, last sync/apply, health), link-health ring, the `apply` plan with its button, repo state with fetch freshness, fleet bars, 30-day activity, failing checks |
-| Health | checks for the ways machines drift — unregistered machine, missing git email, stopped rebase, stale fetch/sync, backups left beside links, an outdated cfgsync here or on another machine — each with its fix |
+| Health | checks for the ways machines drift — unregistered machine, two machines under one name, missing git email, stopped rebase, stale fetch/sync, backups left beside links, an outdated cfgsync here or on another machine — each with its fix |
 | Activity | this machine's apply/adopt/edit/sync log, charted and filterable |
 | Items | every item with state, machines (dots), git state; filter by state, tag or text |
 | Matrix | machines × items with totals, and a **what-if** column: simulate a machine's name and tags before registering it |

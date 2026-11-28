@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/rohanthewiz/cfgsync/internal/core"
-	"github.com/rohanthewiz/serr"
 )
 
 // cmdMachine shows or sets the name this machine uses to find itself in the
@@ -46,30 +45,18 @@ func cmdMachine(args []string) error {
 	//
 	// Both write this machine's name into the shared manifest, so both need
 	// the name to be known and not the hostname standing in for a stored
-	// name that could not be read. (Setting the name, above, needs no such
-	// check: it is how the name becomes known.)
-	if *claim != "" || *tags != "" {
-		if err := e.RequireIdentity(); err != nil {
-			return err
-		}
-	}
+	// name that could not be read, and both refuse a name another machine
+	// already reports under (core.ClaimMachine, core.RegisterMachine).
+	// Setting the name, above, needs no identity check — it is how the name
+	// becomes known — but it is refused for a name in use the same way.
 	if *claim != "" {
-		if *claim == e.Machine {
-			return serr.New("this machine already goes by that name; nothing to claim", "entry", *claim)
-		}
-		if err := core.RenameMachine(e, *claim, e.Machine); err != nil {
+		if err := core.ClaimMachine(e, *claim); err != nil {
 			return err
 		}
 		fmt.Printf("renamed manifest entry %q to %q\n", *claim, e.Machine)
 	}
 	if *tags != "" {
-		list := core.SplitList(*tags)
-		if _, exists := e.Man.Machines[e.Machine]; exists {
-			err = core.SetMachineTags(e, e.Machine, list)
-		} else {
-			err = core.AddMachine(e, e.Machine, list)
-		}
-		if err != nil {
+		if err := core.RegisterMachine(e, core.SplitList(*tags)); err != nil {
 			return err
 		}
 	}

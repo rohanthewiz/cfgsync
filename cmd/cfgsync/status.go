@@ -79,6 +79,9 @@ func cmdStatus(args []string) error {
 			"  [machines.%s]\n  tags = [\"...\"]\n\n"+
 			"or, if it already has an entry under another name: cfgsync machine <name>\n", r.Machine, r.Machine)
 	}
+	if other := core.NameClash(e, r.Machine); other != nil {
+		fmt.Printf("\nnote: %s\n", core.NameTakenError(r.Machine, other))
+	}
 
 	if *verbose {
 		groups, err := core.Unlinked(e)

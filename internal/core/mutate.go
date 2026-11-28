@@ -1,6 +1,8 @@
 package core
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -164,8 +166,21 @@ func SetMachineTags(e *Env, name string, tags []string) error {
 // RenameMachine renames the manifest entry. If it is this machine, and this
 // machine is known by a stored override, the override follows — otherwise
 // the machine would stop recognising itself the moment it was renamed.
+//
+// When the entry is this machine's own, its heartbeat under the old name is
+// removed as well (the next sync commits the removal and writes the file
+// under the new name). Left in place it would read, on every other machine,
+// as a machine reporting without a manifest entry. Only a file carrying this
+// machine's ID is removed: whose a file is, is otherwise unknown.
 func RenameMachine(e *Env, oldName, newName string) error {
 	newName = strings.TrimSpace(newName)
+	if e.Machine == oldName {
+		// Checked before the manifest is touched, since SetMachineName
+		// below would refuse the name only after the entry had moved.
+		if other := NameClash(e, newName); other != nil {
+			return NameTakenError(newName, other)
+		}
+	}
 	if err := e.editManifest(func(d *manifest.Doc) error { return d.RenameMachine(oldName, newName) }); err != nil {
 		return err
 	}
@@ -177,7 +192,59 @@ func RenameMachine(e *Env, oldName, newName string) error {
 		}
 	}
 	e.LogEvent("edit", "renamed machine "+oldName+" to "+newName)
+	if h, err := readHeartbeat(e, oldName); err == nil && h != nil && h.MachineID != "" && h.MachineID == e.MachineID() {
+		if err := os.Remove(filepath.Join(e.Repo, filepath.FromSlash(HeartbeatPath(oldName)))); err == nil {
+			e.LogEvent("edit", "removed "+HeartbeatPath(oldName)+", this machine's heartbeat under its old name")
+		}
+	}
 	return nil
+}
+
+// RegisterMachine is `cfgsync machine --tags` and the web's "register":
+// add this machine's entry under the name it goes by, or retag it.
+//
+// Refused when another machine already reports under that name. The entry
+// is then that machine's, and retagging it from here would change what the
+// other machine receives — the quiet failure of two machines sharing a
+// hostname (two MacBook Airs, say), where the second one to be set up
+// believes it is registering itself.
+func RegisterMachine(e *Env, tags []string) error {
+	if err := e.RequireIdentity(); err != nil {
+		return err
+	}
+	if other := NameClash(e, e.Machine); other != nil {
+		return NameTakenError(e.Machine, other)
+	}
+	if _, exists := e.Man.Machines[e.Machine]; exists {
+		return SetMachineTags(e, e.Machine, tags)
+	}
+	return AddMachine(e, e.Machine, tags)
+}
+
+// ClaimMachine is `cfgsync machine --claim <entry>` and the web's "claim":
+// rename a placeholder entry to this machine's name, keeping its tags and
+// every only/except that names it.
+//
+// A placeholder is an entry no machine reports under yet. One that a
+// heartbeat (from another machine) already uses is a real machine's, and
+// claiming it would take its entry away from it, so that is refused; so is
+// claiming while this machine's own name belongs to another machine.
+func ClaimMachine(e *Env, entry string) error {
+	if err := e.RequireIdentity(); err != nil {
+		return err
+	}
+	if entry == e.Machine {
+		return serr.New("this machine already goes by that name; nothing to claim", "entry", entry)
+	}
+	if other := NameClash(e, entry); other != nil {
+		return fmt.Errorf("%w: %q is not a placeholder; a machine with hostname %s reports under it (last synced %s). "+
+			"Claim a placeholder, or register this machine with `cfgsync machine <name> --tags …`",
+			ErrNameTaken, entry, orUnknown(other.Hostname), Ago(other.Synced))
+	}
+	if other := NameClash(e, e.Machine); other != nil {
+		return NameTakenError(e.Machine, other)
+	}
+	return RenameMachine(e, entry, e.Machine)
 }
 
 func DeleteMachine(e *Env, name string) error {
@@ -189,11 +256,25 @@ func DeleteMachine(e *Env, name string) error {
 }
 
 // SetMachineName stores (or, with "", clears) the name this machine goes by.
+//
+// A name another machine already reports under is refused (NameClash):
+// taking it would make this machine apply that machine's items and fight it
+// over one heartbeat file. Clearing is checked the same way, against the
+// hostname it falls back to.
 func SetMachineName(e *Env, name string) error {
 	if e.St == nil {
 		return serr.New("local state is unavailable, so the name cannot be changed")
 	}
 	name = strings.TrimSpace(name)
+	target := name
+	if target == "" {
+		target, _, _ = MachineName(nil) // the hostname
+	}
+	if target != e.Machine {
+		if other := NameClash(e, target); other != nil {
+			return NameTakenError(target, other)
+		}
+	}
 	var err error
 	if name == "" {
 		err = e.St.Delete(state.KeyMachine)
