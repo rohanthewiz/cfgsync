@@ -78,19 +78,6 @@ collide: this one continues from N-037.
   the notice meaningful, at the cost of network traffic from shell startup
   and a notice that shows up one shell late.
 
-- **N-021** · raised `2026-1003-0921-control-panel-web-revamp` · value low
-  rweb's SSE responses carry `Access-Control-Allow-Origin: *` (set by its
-  `SetSSEHeaders`). **cfgsync does not serve it:** `/events` and the job
-  streams go through `sameOriginSSE` (`internal/web/server.go`), which
-  overwrites it with the page's own origin (checked by
-  `TestSSEStreamsAreSameOrigin`). What is left is in rweb and is **the
-  maintainer's call**, since it changes a public library's default for every
-  consumer and needs a release: stop setting the wildcard in `SetSSEHeaders`
-  (an opt-in option instead), and add a way to delete a response header.
-  Related, also rweb: the SSE hub's client count (Settings → "Live tabs") can
-  include one stale connection for a while after a tab goes, until rweb
-  notices the closed socket.
-
 - **N-027** · raised `2026-1125-1436-reliability-review` · value low
   A link is orphaned when its item is removed on another machine. Reproduced:
   with the item gone from the manifest (as after a pull), the link stayed and
@@ -237,6 +224,23 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-021** · raised `2026-1003-0921-control-panel-web-revamp` · closed
+  2026-11-28, no session doc — SSE streams carry no wildcard CORS header.
+  Released as rweb v0.3.0 (tag `43a4ae0`, on `acebcbd`); its N-054 (`8c0fced`)
+  made CORS on a stream opt-in through `SSECfg.AllowedOrigins`. go.mod moved
+  from v0.1.32 to v0.3.0. Checked: build, vet and every test pass (`internal/web`
+  also under `-race`); `cfgsync serve` on a scratch repo answers `/events` with
+  no `Access-Control-Allow-Origin` at all. `sameOriginSSE` stays as a guard
+  (now a no-op), and `TestSSEStreamsAreSameOrigin` refuses `*` or a foreign
+  origin and accepts none or the page's own. Dropped: a way to delete a
+  response header (wanted only for the wildcard), and the stale "Live tabs"
+  count, which is not rweb's. Measured with headless Chrome 158 on v0.1.32 and
+  on rweb master, rweb unregisters a hub client within about 1 ms of the
+  socket closing (`es.close()`, a closed tab, or a navigation that closes
+  the stream on `pagehide` as `ui.js` does). Only a page that navigated away
+  *without* closing its EventSource kept it open, about 1.7 s, and that is
+  Chrome holding it.
 
 - **N-039** · raised `2026-1127-2057-machine-id-name-clash` · closed
   2026-11-27, `2026-1127-2057-machine-id-name-clash` — two machines under one name are detected.

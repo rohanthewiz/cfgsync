@@ -16,8 +16,8 @@ github.com/rohanthewiz/go-styl v0.2.0 h1:yRFXDo5qx8+IUdEcSujubO/45kyMTbBU/y1+lVD
 github.com/rohanthewiz/go-styl v0.2.0/go.mod h1:KrfV5uRUL3U7mh32H7zeIZzKJeIGOU/AEC5UBqH53/s=
 github.com/rohanthewiz/logger v1.3.0 h1:cJoocqUvv5wsHcjlW7wupMTruyBCUHuu8J380u5fyFs=
 github.com/rohanthewiz/logger v1.3.0/go.mod h1:aPgQ2SY+8fjgyUVcHpWBT9gGHaqKU4cfWjJ7Gkt+Eb0=
-github.com/rohanthewiz/rweb v0.1.32 h1:EC4IQlcul97gAjgERf7j+jzmDPrxNIEBVTgF/ODeOrc=
-github.com/rohanthewiz/rweb v0.1.32/go.mod h1:byJnPYevT7h4eqAlEQjlH124J0VPFmrP3Cp34wnQNqk=
+github.com/rohanthewiz/rweb v0.3.0 h1:03M4oyWnd4psRQwF4N2mLrah/Qs+4Xd7+vERHshoV9M=
+github.com/rohanthewiz/rweb v0.3.0/go.mod h1:C+Wjb4yQzBW4BQKm/fygA/YOaldyneCKfTPwmIIKgcg=
 github.com/rohanthewiz/serr v1.4.0 h1:twQnnRRB3+orPJBrdVBaxaYScNE+Dk9MxSLtEabvoGA=
 github.com/rohanthewiz/serr v1.4.0/go.mod h1:l01AbjXw1zP0kxe5tX5s/sADHiBbl0Rwfo/igde4b88=
 github.com/sirupsen/logrus v1.9.4 h1:TsZE7l11zFCLZnZ+teH4Umoq5BhEIfIzfRDZ1Uzql2w=

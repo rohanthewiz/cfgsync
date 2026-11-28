@@ -314,7 +314,12 @@ func (srv *server) guard(ctx rweb.Context) error {
 // or localhost:<port>. A handler that answered without opening a stream (a
 // 404 for an unknown job) has no such header, and is left alone.
 //
-// The real fix — not setting the wildcard by default — belongs in rweb.
+// The real fix, not setting the wildcard by default, shipped in rweb v0.3.0
+// (its N-054: CORS on a stream is opt-in through SSECfg.AllowedOrigins, and
+// cfgsync does not opt in). On v0.3.0 and later this wrapper finds no header
+// and does nothing, so a stream carries no CORS header at all, which is
+// stricter still. It stays anyway: it costs one header lookup per stream,
+// and it keeps the wildcard away if a later rweb default ever changes back.
 func sameOriginSSE(h rweb.Handler) rweb.Handler {
 	return func(ctx rweb.Context) error {
 		if err := h(ctx); err != nil {

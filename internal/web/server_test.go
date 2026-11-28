@@ -171,9 +171,22 @@ func TestSyncMessageTemplate(t *testing.T) {
 	}
 }
 
-// SSE streams answer with this server's own origin in place of the
-// wildcard rweb's SetSSEHeaders sets, and a handler that answers without a
-// stream gains no CORS header at all.
+// An SSE stream never carries the wildcard Access-Control-Allow-Origin, and
+// a handler that answers without a stream gains no CORS header at all.
+//
+// Two answers are correct for a stream, depending on the rweb version:
+//   - rweb v0.3.0 and later (its N-054), the version in go.mod, sets no
+//     CORS header unless the server opts in with SSECfg.AllowedOrigins,
+//     which cfgsync does not, so there is nothing to narrow and the header
+//     is absent;
+//   - rweb up to v0.2.0 set "*" in SetSSEHeaders, and sameOriginSSE
+//     narrowed it to this server's own origin. sameOriginSSE stays as a
+//     guard should a default like that ever return.
+//
+// Absent is the stricter of the two (only same-origin pages can read the
+// stream, and those need no CORS header), so the test accepts either and
+// refuses only the wildcard or a foreign origin. It checks the property
+// that matters, never "*", rather than which of the two mechanisms gave it.
 func TestSSEStreamsAreSameOrigin(t *testing.T) {
 	s := rweb.NewServer(rweb.ServerOptions{})
 	s.Get("/stream", sameOriginSSE(func(ctx rweb.Context) error {
@@ -187,8 +200,8 @@ func TestSSEStreamsAreSameOrigin(t *testing.T) {
 
 	for _, host := range []string{"127.0.0.1:7499", "localhost:7499"} {
 		res := s.Request("GET", "/stream", []rweb.Header{{Key: "Host", Value: host}}, nil)
-		if got := res.Header("Access-Control-Allow-Origin"); got != "http://"+host {
-			t.Errorf("Host %s: Access-Control-Allow-Origin = %q, want %q", host, got, "http://"+host)
+		if got := res.Header("Access-Control-Allow-Origin"); got != "" && got != "http://"+host {
+			t.Errorf("Host %s: Access-Control-Allow-Origin = %q, want %q or none", host, got, "http://"+host)
 		}
 	}
 	res := s.Request("GET", "/missing", []rweb.Header{{Key: "Host", Value: "127.0.0.1:7499"}}, nil)

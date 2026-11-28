@@ -8,7 +8,7 @@ require (
 	github.com/rohanthewiz/element v0.7.0
 	github.com/rohanthewiz/go-styl v0.2.0
 	github.com/rohanthewiz/logger v1.3.0
-	github.com/rohanthewiz/rweb v0.1.32
+	github.com/rohanthewiz/rweb v0.3.0
 	github.com/rohanthewiz/serr v1.4.0
 	golang.org/x/mod v0.43.0
 )
