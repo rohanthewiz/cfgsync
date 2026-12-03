@@ -115,7 +115,13 @@ func Run(opts Options) error {
 	if opts.Port == 0 {
 		opts.Port = DefaultPort
 	}
-	ready := make(chan struct{})
+	// Buffered (capacity 1) because rweb signals readiness with a
+	// non-blocking send: on an unbuffered channel the signal is dropped
+	// unless the goroutine below is already parked on <-ready at that exact
+	// moment. If it lost that race, the banner (and --open) would silently
+	// never happen. The buffer holds the one signal until it is read; rweb
+	// also warns at startup when given an unbuffered ReadyChan.
+	ready := make(chan struct{}, 1)
 	srv, s, err := newServer(opts, ready)
 	if err != nil {
 		return err
