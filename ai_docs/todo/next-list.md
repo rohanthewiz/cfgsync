@@ -78,15 +78,6 @@ collide: this one continues from N-037.
   the notice meaningful, at the cost of network traffic from shell startup
   and a notice that shows up one shell late.
 
-- **N-030** · raised `2026-1125-1436-reliability-review` · value low
-  Manifest lint. (a) A relative `dst` ("relative/place") is accepted, and
-  apply would link it relative to the working directory — reproduced as far
-  as `status` listing it; `manifest.Parse` should require `~/…` or an
-  absolute path. (b) By reading: an `only`/`except` naming a machine that has
-  no `[machines]` entry, or a tag no machine carries, silently never matches;
-  a warning on Health would catch the typo. (c) By reading: the tie error
-  names one item "and others" (`manifest.Select`); it should name both.
-
 - **N-032** · raised `2026-1125-1436-reliability-review` · value low
   Error text repeats itself. The state-open failure printed the database path
   four times ("path=… - … - …"): `core.Describe` joins the same field from
@@ -229,6 +220,21 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-030** · raised `2026-1125-1436-reliability-review` · closed
+  2026-12-17 — manifest lint, all three parts. (a) `manifest.Parse`
+  refuses a `dst` that is not `~`, `~/…` or absolute (`~user/…` and
+  `$HOME/…` too, since the linker expands neither), so the web form and the
+  raw editor refuse it as well. (b) `Manifest.Lint` finds a tag no machine
+  carries, and an `only`/`except` name that nothing goes by (no entry, no
+  heartbeat, not this machine). Health and `cfgsync doctor` warn about
+  them in a new *Manifest* area. Premise corrected: an unregistered machine
+  *does* match `only`/`except` by its name, so only a name nothing goes by
+  is reported. (c) The tie error names every tied item ("items "a", "b"
+  and "c" claim …"). Checked: `TestParseRequiresAnAnchoredDst`,
+  `TestSelectTieIsAnError` (two- and three-way), `TestLint`,
+  `TestManifestChecks`, and the binary on a scratch repo (a relative dst
+  stops `status` with the message; typos show as two warnings).
 
 - **N-029** · raised `2026-1125-1436-reliability-review` · closed
   2026-12-17 — `cfgsync doctor [-q] [--offline]` prints the Health page's

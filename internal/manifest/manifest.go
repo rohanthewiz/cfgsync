@@ -93,8 +93,22 @@ func Parse(raw []byte) (*Manifest, error) {
 		if filepath.IsAbs(it.Src) || strings.HasPrefix(filepath.Clean(it.Src), "..") {
 			return nil, serr.NewF("item %d: src %q must be a path inside the repo", i+1, it.Src)
 		}
+		// A dst means one place on every machine, so it is anchored at home
+		// or at the root. A relative one ("relative/place") would be taken
+		// relative to whatever directory cfgsync was run from, and so would
+		// put the link somewhere different on every run. "~user/…" is
+		// refused with it: the linker expands only "~" and "~/".
+		if !dstAnchored(it.Dst) {
+			return nil, serr.NewF("item %d: dst %q must start with ~/ or be an absolute path", i+1, it.Dst)
+		}
 	}
 	return &m, nil
+}
+
+// dstAnchored reports a dst in one of the forms linker.ExpandDst resolves
+// to an absolute path: "~", "~/…", or absolute.
+func dstAnchored(dst string) bool {
+	return dst == "~" || strings.HasPrefix(dst, "~/") || filepath.IsAbs(dst)
 }
 
 // Decision is the outcome of evaluating one item for one machine.
@@ -176,19 +190,28 @@ func (m *Manifest) Select(machine string) ([]Decision, error) {
 		if len(idxs) < 2 {
 			continue
 		}
-		best, tie := idxs[0], false
-		for _, i := range idxs[1:] {
-			switch a, b := specificity(m.Items[i]), specificity(m.Items[best]); {
-			case a > b:
-				best, tie = i, false
-			case a == b:
-				tie = true
+		// The winner is the most specific item. Every item sharing the top
+		// rank is collected, not just the first two, so a tie error names
+		// all the items that have to be told apart.
+		top := -1
+		var tied []int
+		for _, i := range idxs {
+			switch s := specificity(m.Items[i]); {
+			case s > top:
+				top, tied = s, []int{i}
+			case s == top:
+				tied = append(tied, i)
 			}
 		}
-		if tie {
-			return nil, serr.NewF("items %q and others claim %s with equal specificity; "+
-				"narrow one with `only` or `except`", m.Items[best].Src, dst)
+		if len(tied) > 1 {
+			srcs := make([]string, len(tied))
+			for k, i := range tied {
+				srcs[k] = fmt.Sprintf("%q", m.Items[i].Src)
+			}
+			return nil, serr.NewF("items %s claim %s with equal specificity; "+
+				"narrow one with `only` or `except`", andJoin(srcs), dst)
 		}
+		best := tied[0]
 		for _, i := range idxs {
 			if i != best {
 				out[i].Applies = false
@@ -198,6 +221,65 @@ func (m *Manifest) Select(machine string) ([]Decision, error) {
 		}
 	}
 	return out, nil
+}
+
+// andJoin lists words as prose: "a", "a and b", "a, b and c".
+func andJoin(ss []string) string {
+	if len(ss) < 2 {
+		return strings.Join(ss, "")
+	}
+	return strings.Join(ss[:len(ss)-1], ", ") + " and " + ss[len(ss)-1]
+}
+
+// LintIssue is a selector that matches nothing the manifest knows of. It is
+// not an error — the manifest loads and applies — but each one is most
+// likely a typo, and a typo in a selector fails silently: the item quietly
+// applies nowhere, or applies to a machine it was meant to skip.
+type LintIssue struct {
+	Index int    // the item's position in the manifest
+	Src   string // the item's src, to name it
+	Key   string // "tags", "only" or "except"
+	Value string // the tag or machine name that matches nothing
+}
+
+// Lint finds the selectors that cannot be what was meant:
+//
+//	tags    a tag no [machines] entry carries: the item applies nowhere
+//	        (only a machine with an entry has tags at all)
+//	only    a machine name that is not known: the item reaches no machine
+//	except  …or excludes none
+//
+// known lists the machine names that exist besides the [machines] entries:
+// those that report a heartbeat, and the machine running the check. A
+// machine with no entry still matches only/except by its name, so a name is
+// unknown only when nothing at all goes by it.
+func (m *Manifest) Lint(known []string) []LintIssue {
+	machines := map[string]bool{}
+	tags := map[string]bool{}
+	for name, mach := range m.Machines {
+		machines[name] = true
+		for _, t := range mach.Tags {
+			tags[t] = true
+		}
+	}
+	for _, name := range known {
+		machines[name] = true
+	}
+
+	var out []LintIssue
+	for i, it := range m.Items {
+		check := func(key string, values []string, ok map[string]bool) {
+			for _, v := range values {
+				if !ok[v] {
+					out = append(out, LintIssue{Index: i, Src: it.Src, Key: key, Value: v})
+				}
+			}
+		}
+		check("tags", it.Tags, tags)
+		check("only", it.Only, machines)
+		check("except", it.Except, machines)
+	}
+	return out
 }
 
 func missingTags(need, have []string) []string {

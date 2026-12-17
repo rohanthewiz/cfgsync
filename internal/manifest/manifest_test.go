@@ -72,8 +72,67 @@ func TestSelectReasons(t *testing.T) {
 func TestSelectTieIsAnError(t *testing.T) {
 	m := fixture()
 	m.Items = append(m.Items, Item{Src: "other/gitconfig", Dst: "~/.gitconfig"})
-	if _, err := m.Select("home"); err == nil {
+	_, err := m.Select("home")
+	if err == nil {
 		t.Fatal("two untagged items on one dst should be rejected")
+	}
+	// Every tied item is named — the error used to name one "and others",
+	// leaving the reader to find the rest.
+	if msg := err.Error(); !strings.Contains(msg, `items "git/.gitconfig" and "other/gitconfig" claim`) {
+		t.Errorf("tie error = %q; want both items named", msg)
+	}
+
+	// Three-way, with a less specific item on the same dst that is not part
+	// of the tie and so is not named.
+	m = fixture()
+	m.Items = append(m.Items,
+		Item{Src: "a", Dst: "~/x", Tags: []string{"micro"}},
+		Item{Src: "b", Dst: "~/x", Tags: []string{"personal"}},
+		Item{Src: "c", Dst: "~/x", Tags: []string{"micro", "personal"}},
+		Item{Src: "untagged", Dst: "~/x"},
+	)
+	_, err = m.Select("home")
+	if err == nil || !strings.Contains(err.Error(), `items "a", "b" and "c" claim`) || strings.Contains(err.Error(), "untagged") {
+		t.Errorf("three-way tie error = %v", err)
+	}
+}
+
+// A relative dst would be resolved against the working directory, so it is
+// refused at parse time; every form the linker anchors is accepted.
+func TestParseRequiresAnAnchoredDst(t *testing.T) {
+	item := func(dst string) []byte { return []byte("[[item]]\nsrc = \"a\"\ndst = \"" + dst + "\"\n") }
+	for _, bad := range []string{"relative/place", "./x", "~user/x", "$HOME/x"} {
+		if _, err := Parse(item(bad)); err == nil || !strings.Contains(err.Error(), "must start with ~/ or be an absolute path") {
+			t.Errorf("dst %q: got %v, want it refused", bad, err)
+		}
+	}
+	for _, good := range []string{"~/x", "~", "/etc/x"} {
+		if _, err := Parse(item(good)); err != nil {
+			t.Errorf("dst %q refused: %v", good, err)
+		}
+	}
+}
+
+// Lint reports selectors that match nothing known; a machine known only by
+// its heartbeat (or as the machine running the check) is known.
+func TestLint(t *testing.T) {
+	m := fixture()
+	m.Items = append(m.Items,
+		Item{Src: "t", Dst: "~/t", Tags: []string{"wrok"}},          // typo for work
+		Item{Src: "o", Dst: "~/o", Only: []string{"hom", "laptop"}}, // typo; laptop reports
+		Item{Src: "e", Dst: "~/e", Except: []string{"work", "ghost"}, Tags: []string{"micro"}},
+	)
+	got := m.Lint([]string{"laptop"})
+	var lines []string
+	for _, is := range got {
+		lines = append(lines, is.Src+" "+is.Key+"="+is.Value)
+	}
+	want := "t tags=wrok, o only=hom, e except=ghost"
+	if strings.Join(lines, ", ") != want {
+		t.Errorf("Lint = %q, want %q", strings.Join(lines, ", "), want)
+	}
+	if n := len(fixture().Lint(nil)); n != 0 {
+		t.Errorf("the fixture has %d lint issues, want none", n)
 	}
 }
 

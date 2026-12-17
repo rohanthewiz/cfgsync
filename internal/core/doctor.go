@@ -35,7 +35,7 @@ func (l CheckLevel) String() string { return [...]string{"ok", "info", "warn", "
 
 // Check is one result.
 type Check struct {
-	Area   string // "machine", "links", "git", "remote", "fleet", "install"
+	Area   string // a CheckAreas key: "machine", "links", "manifest", "git", "remote", "fleet", "install"
 	Name   string // the question, phrased so that OK is "yes"
 	Level  CheckLevel
 	Detail string // what was found
@@ -48,7 +48,7 @@ type CheckArea struct{ Key, Title string }
 // CheckAreas lists every Check.Area, in display order, with its heading.
 // Shared so the Health page and `cfgsync doctor` group alike.
 var CheckAreas = []CheckArea{
-	{"machine", "This machine"}, {"links", "Links"}, {"git", "Repository"},
+	{"machine", "This machine"}, {"links", "Links"}, {"manifest", "Manifest"}, {"git", "Repository"},
 	{"remote", "Remote"}, {"fleet", "Other machines"}, {"install", "Installation"},
 }
 
@@ -146,6 +146,9 @@ func runChecks(e *Env, r *StatusReport, serving bool) []Check {
 			Fix:    "Delete them once you are sure the links replaced them correctly"})
 	}
 
+	// ── manifest ──
+	out = append(out, manifestChecks(e)...)
+
 	// ── git ──
 	info := r.Git
 	if email := git.UserEmail(); email == "" {
@@ -207,6 +210,57 @@ func runChecks(e *Env, r *StatusReport, serving bool) []Check {
 
 	// ── install ──
 	out = append(out, binaryChecks(e, serving)...)
+	return out
+}
+
+// manifestChecks turns manifest.Lint's findings into two checks: tags no
+// machine carries, and machine names nothing goes by. Both are warnings, not
+// failures — the manifest loads and every machine applies it — because a
+// selector that matches nothing is the quiet way a typo fails: the item
+// applies nowhere, or reaches a machine it was meant to skip.
+//
+// A machine counts as known by its [machines] entry, its heartbeat, or by
+// being this machine, since only/except match the name whether or not the
+// machine is registered.
+func manifestChecks(e *Env) []Check {
+	known := []string{e.Machine}
+	for _, f := range Fleet(e) { // [machines] entries and heartbeat files
+		known = append(known, f.Name)
+	}
+	var tags, names []string
+	for _, is := range e.Man.Lint(known) {
+		if is.Key == "tags" {
+			tags = append(tags, fmt.Sprintf("%s needs tag %q", is.Src, is.Value))
+		} else {
+			names = append(names, fmt.Sprintf("%s: %s %q", is.Src, is.Key, is.Value))
+		}
+	}
+	// One sentence whether there is one finding or several.
+	pl := func(n int, one, many string) string {
+		if n == 1 {
+			return one
+		}
+		return many
+	}
+
+	var out []Check
+	const tagName, machName = "Every tag an item needs is on some machine", "Every machine an item names exists"
+	if len(tags) > 0 {
+		out = append(out, Check{Area: "manifest", Name: tagName, Level: CheckWarn,
+			Detail: strings.Join(tags, "; ") + pl(len(tags), "; no machine carries it, so the item applies nowhere",
+				"; no machine carries them, so those items apply nowhere"),
+			Fix: "Correct the tag, or give a machine that tag (cfgsync machine --tags … on it)"})
+	} else {
+		out = append(out, Check{Area: "manifest", Name: tagName, Detail: "every item can apply somewhere"})
+	}
+	if len(names) > 0 {
+		out = append(out, Check{Area: "manifest", Name: machName, Level: CheckWarn,
+			Detail: strings.Join(names, "; ") + pl(len(names), "; nothing goes by that name", "; nothing goes by those names") +
+				" (no [machines] entry, no heartbeat)",
+			Fix: "Correct the name, or register that machine"})
+	} else {
+		out = append(out, Check{Area: "manifest", Name: machName, Detail: "every only/except names a known machine"})
+	}
 	return out
 }
 

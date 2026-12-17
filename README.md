@@ -456,7 +456,7 @@ it, after which the plain address works and can be bookmarked.
 | Page | What it does |
 | --- | --- |
 | Dashboard | headline numbers (links in place, uncommitted, ↑↓, last sync/apply, health), link-health ring, the `apply` plan with its button, repo state with fetch freshness, fleet bars, 30-day activity, failing checks |
-| Health | checks for the ways machines drift — unregistered machine, two machines under one name, missing git email, stopped rebase, stale fetch/sync, backups left beside links, an outdated cfgsync here or on another machine — each with its fix |
+| Health | checks for the ways machines drift — unregistered machine, two machines under one name, missing git email, stopped rebase, stale fetch/sync, backups left beside links, a tag or machine name in the manifest that matches nothing, an outdated cfgsync here or on another machine — each with its fix |
 | Activity | this machine's apply/adopt/edit/sync log, charted and filterable |
 | Items | every item with state, machines (dots), git state; filter by state, tag or text |
 | Matrix | machines × items with totals, and a **what-if** column: simulate a machine's name and tags before registering it |
