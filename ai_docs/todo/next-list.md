@@ -38,7 +38,7 @@ collide: this one continues from N-037.
 - If an item's text stops being true, correct it in place; keep its ID and
   `raised`.
 
-**Next ID:** N-042
+**Next ID:** N-043
 
 ## Open
 
@@ -194,6 +194,56 @@ collide: this one continues from N-037.
   into the repo that no item claims (it would need to tell them from links
   made by hand). Whichever is chosen, update the README's *Stop managing a
   file*.
+
+- **N-042** · raised `2026-1216-2001-claude-mods-skill-bar-sync` · value low
+  Claude Code plugins and mods on every machine. The skill-bar mod is done
+  (last paragraph). Two loose ends remain, one of them cfgsync's.
+
+  **cfgsync's part.** `PlanAdopt` (`internal/core/mutate.go`) neither
+  refuses nor warns about a directory that contains a git repository. Sync
+  stages with `git add --all`, which records a nested repo as a bare gitlink
+  (mode 160000) with only a warning (reproduced in a scratch repo), so the
+  other clones would get an empty directory. `~/.claude/plugins` is such a
+  directory, and any adopted directory holding a clone would lose its
+  contents the same way, silently.
+
+  **The config repo's part** (it belongs in that repo's list):
+  - Marketplace plugins. Don't adopt `~/.claude/plugins`; as checked on
+    2026-12-16, it is 36 MB, mostly `marketplaces/claude-plugins-official`
+    (a git clone). `installed_plugins.json` and `known_marketplaces.json`
+    hold absolute `/Users/<name>/` paths, and `known_marketplaces.json` gets
+    a new `lastUpdated` whenever Claude Code refreshes it. The rest is caches
+    and Claude Code's own state. The choice of plugins is `enabledPlugins`
+    in `~/.claude/settings.json` (here `gopls-lsp` and `rust-analyzer-lsp`),
+    plus `extraKnownMarketplaces` for a marketplace other than the official
+    one. Syncing that file is unchecked on three counts: whether a machine
+    installs an enabled plugin it lacks; whether Claude Code writes
+    `settings.json` through a symlink or replaces it with a regular file;
+    and its `env` and `permissions`, which may be secret or differ per
+    machine.
+  - Mods outside a shell. The `CLAUDE_CODE_PLUGIN_DIRS` export reaches only
+    Claude Code started from a shell that sourced it. A session started from
+    the desktop app, or a background Claude process that was already
+    running, may not see it. On `wrkmac` the same value is still in
+    `settings.json`'s `env`, which covers those; other machines have only
+    the export.
+
+  **Done 2026-12-16, rosync `37499d0`: the skill-bar mod.** It lived at
+  `~/.claude/mods/skill-bar`, a local plugin folder loaded through
+  `CLAUDE_CODE_PLUGIN_DIRS` in `settings.json`, on `wrkmac` only. It is now
+  adopted as `claude/mods/skill-bar` (tag `claude`); its 1 MB of generated
+  types under `.claude-plugin/types/` stay out of the repo through that
+  folder's own `.gitignore`. A new `shell/layers/claude` (tag `claude`)
+  exports `CLAUDE_CODE_PLUGIN_DIRS="$HOME/.claude/mods/skill-bar"`. Mods are
+  one item each rather than all of `~/.claude/mods` (chosen 2026-12-16), so
+  each machine takes only the mods chosen for it. Checked: a fresh zsh sets
+  the variable, and with `settings.json` out of the way (`CLAUDE_CONFIG_DIR`
+  pointed at an empty folder) `claude plugin list --json` lists
+  `skill-bar@inline` loaded through the symlink. Not yet seen: the bar in a
+  new session, and the mod on another machine after its next sync. Tested on
+  Claude Code 2.1.351: the variable is colon-separated (a comma is taken as
+  part of one path), a folder holding several mods loads them all, and `~`
+  and symlinked paths both work.
 
 ## Validate
 
