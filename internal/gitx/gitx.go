@@ -139,7 +139,7 @@ func (r Repo) passthrough(args ...string) error {
 // Info is the sync-relevant summary of the working tree.
 type Info struct {
 	Branch      string
-	Dirty       []string // `git status --porcelain` lines: uncommitted work
+	Dirty       []string // `git status --porcelain` (v1) lines, one per file: uncommitted work
 	HasUpstream bool
 	Ahead       int  // local commits not yet pushed
 	Behind      int  // upstream commits not yet pulled
@@ -172,45 +172,101 @@ func (r Repo) Status(fetch bool, timeout time.Duration) (Info, error) {
 		info.Fetched = err == nil
 	}
 
-	var err error
-	if info.Branch, err = r.run(ctx, "rev-parse", "--abbrev-ref", "HEAD"); err != nil {
-		// An unborn branch — a repo straight from `git init` or `cfgsync
-		// init`, before its first commit — has a name but no commit, and
-		// rev-parse cannot resolve HEAD then. symbolic-ref reads the name
-		// from HEAD itself, which is enough for everything Status reports:
-		// porcelain status works without a commit, and the upstream counts
-		// below fail, so the branch reads as having no upstream — which is
-		// how Sync then makes the first commit and skips pull and push.
-		// Without this, status and sync both failed on a new config repo,
-		// and the only way forward was a commit made by hand.
-		//
-		// If symbolic-ref fails too, HEAD is unreadable for some other
-		// reason; the rev-parse error is the one worth reporting.
-		branch, symErr := r.run(ctx, "symbolic-ref", "--short", "HEAD")
-		if symErr != nil {
-			return info, err
-		}
-		info.Branch = branch
-	}
-	porcelain, err := r.run(ctx, "status", "--porcelain")
+	out, err := r.run(ctx, statusArgs...)
 	if err != nil {
 		return info, err
 	}
-	if porcelain != "" {
-		info.Dirty = strings.Split(porcelain, "\n")
-	}
+	parseStatusV2(out, &info)
+	return info, nil
+}
 
-	// "<behind>\t<ahead>" relative to the upstream. Fails when the branch
-	// has no upstream, which is a state to report, not an error.
-	counts, err := r.run(ctx, "rev-list", "--left-right", "--count", "@{upstream}...HEAD")
-	if err == nil {
-		if f := strings.Fields(counts); len(f) == 2 {
-			info.HasUpstream = true
-			info.Behind, _ = strconv.Atoi(f[0])
-			info.Ahead, _ = strconv.Atoi(f[1])
+// statusArgs is the one `git status` that Status runs:
+//
+//	--porcelain=v2 --branch   the branch, its upstream and the ahead/behind
+//	                          counts as "# branch.*" headers, then one line
+//	                          per change — what used to take three commands
+//	                          (rev-parse, status, rev-list)
+//	--untracked-files=all     every file in a new directory, not just
+//	                          "newtool/": sync asks "commit all of the
+//	                          above?" over these lines, and counts them, so
+//	                          a directory must not hide what is in it
+//
+// An unborn branch (a repo straight from `git init` or `cfgsync init`) needs
+// no special case here: v2 reports its name in branch.head and no
+// branch.ab, so it reads as a branch without an upstream — how Sync then
+// makes the first commit and skips pull and push.
+var statusArgs = []string{"status", "--porcelain=v2", "--branch", "--untracked-files=all"}
+
+// parseStatusV2 fills info from `git status --porcelain=v2 --branch`.
+//
+// Headers:
+//
+//	# branch.head <name> | (detached)   ─▶ Branch ("HEAD" when detached,
+//	                                       as rev-parse --abbrev-ref said it)
+//	# branch.ab +<ahead> -<behind>       ─▶ HasUpstream, Ahead, Behind
+//
+// branch.ab is printed only when the upstream is configured *and* exists,
+// so a branch whose upstream was deleted on the remote reads as having
+// none — as the rev-list count it replaces did, by failing.
+//
+// Entries are rewritten as the v1 lines Info.Dirty has always held (see
+// v1Line), so ParsePorcelain and everything that shows Dirty are unchanged.
+func parseStatusV2(out string, info *Info) {
+	for _, ln := range strings.Split(out, "\n") {
+		switch {
+		case ln == "":
+		case strings.HasPrefix(ln, "# branch.head "):
+			info.Branch = strings.TrimPrefix(ln, "# branch.head ")
+			if info.Branch == "(detached)" {
+				info.Branch = "HEAD"
+			}
+		case strings.HasPrefix(ln, "# branch.ab "):
+			if f := strings.Fields(strings.TrimPrefix(ln, "# branch.ab ")); len(f) == 2 {
+				info.HasUpstream = true
+				info.Ahead, _ = strconv.Atoi(strings.TrimPrefix(f[0], "+"))
+				info.Behind, _ = strconv.Atoi(strings.TrimPrefix(f[1], "-"))
+			}
+		case strings.HasPrefix(ln, "#"):
+			// branch.oid, branch.upstream, stash: nothing Status reports.
+		default:
+			if v1 := v1Line(ln); v1 != "" {
+				info.Dirty = append(info.Dirty, v1)
+			}
 		}
 	}
-	return info, nil
+}
+
+// v1Line turns one v2 entry into the v1 form "XY path" (or "XY from -> to"
+// for a rename or copy). v2 writes an unmodified side as "." where v1 has a
+// space. The path is the rest of the line after a fixed number of fields,
+// so a path containing spaces comes through whole.
+//
+//	1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>                  changed
+//	2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <Xscore> <path>\t<orig> renamed/copied
+//	u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>        unmerged
+//	? <path>                                                      untracked
+//
+// Anything else (an ignored "!" line, which is not asked for) is dropped.
+func v1Line(ln string) string {
+	xy := func(f string) string { return strings.ReplaceAll(f, ".", " ") }
+	switch ln[0] {
+	case '?':
+		return "?? " + strings.TrimPrefix(ln, "? ")
+	case '1':
+		if f := strings.SplitN(ln, " ", 9); len(f) == 9 {
+			return xy(f[1]) + " " + f[8]
+		}
+	case '2':
+		if f := strings.SplitN(ln, " ", 10); len(f) == 10 {
+			to, from, _ := strings.Cut(f[9], "\t")
+			return xy(f[1]) + " " + from + " -> " + to
+		}
+	case 'u':
+		if f := strings.SplitN(ln, " ", 11); len(f) == 11 {
+			return xy(f[1]) + " " + f[10]
+		}
+	}
+	return ""
 }
 
 // TopLevel is the root of the git working tree that contains dir, and false

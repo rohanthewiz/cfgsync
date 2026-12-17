@@ -30,7 +30,8 @@ import (
 //
 // Who produces them:
 //
-//	watcher goroutine ── every 3 s: fingerprint the repo + links
+//	watcher goroutine ── every 3 s, while a tab is connected: fingerprint
+//	      │                 the repo + links
 //	      │                 changed? ──▶ refreshPulse ──▶ hub: pulse, changed
 //	      └── every N min (if auto-fetch is on): git fetch ──▶ (same)
 //	jobs ──────────────── start/finish ──▶ hub: job, then refreshPulse
@@ -155,12 +156,34 @@ func (srv *server) fingerprint() string {
 }
 
 // watch is the background loop described at the top of this file.
+//
+// It idles while no tab is connected. Everything it produces goes out over
+// the hub, so with nobody listening a round would be a `git status`, a
+// state read (the settings) and a stat of every link every 3 s for no one;
+// a server left running in the background did that all day. The optional
+// auto-fetch idles too: it exists so a page's "behind" is current, and
+// with no page open there is nothing to keep current — the next page
+// rendered says how old its fetch is.
+//
+// Waking up needs care. A tab connects just after its page was rendered
+// from disk, so the page itself is current, but its top bar came from the
+// cached pulse, which went stale while the watcher idled. The first round
+// after idling therefore refreshes the pulse if anything changed, and does
+// not send "changed": that would make the page that just loaded reload.
 func (srv *server) watch() {
 	last := srv.fingerprint()
 	var lastFetch time.Time
+	idle := false
 	tick := time.NewTicker(3 * time.Second)
 	defer tick.Stop()
 	for range tick.C {
+		if srv.hub.ClientCount() == 0 {
+			idle = true
+			continue
+		}
+		waking := idle
+		idle = false
+
 		// Optional periodic fetch, so "behind" is current without anyone
 		// pressing a button. It contacts the network, so it is off by default
 		// and only ever runs when nothing else holds the lock.
@@ -182,6 +205,9 @@ func (srv *server) watch() {
 		}
 		last = fp
 		srv.refreshPulse()
+		if waking {
+			continue // see above: the pulse was the only stale part
+		}
 		srv.hub.BroadcastAny("changed", map[string]any{"at": time.Now().Format(time.TimeOnly)})
 	}
 }

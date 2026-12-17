@@ -78,14 +78,6 @@ collide: this one continues from N-037.
   the notice meaningful, at the cost of network traffic from shell startup
   and a notice that shows up one shell late.
 
-- **N-028** · raised `2026-1125-1436-reliability-review` · value low
-  Sync's confirm list hides the files in a new directory. `git status
-  --porcelain` collapses an untracked directory to `?? newtool/`, so "commit
-  all of the above?" does not name what is inside it, and the "N changed
-  file(s)" count is short. `--untracked-files=all` in `gitx.Repo.Status`
-  lists them. (The secrets check does read their content; this is about what
-  the person is shown.)
-
 - **N-029** · raised `2026-1125-1436-reliability-review` · value low
   No `cfgsync doctor`. The health checks are reachable only from the
   browser, though `core.Doctor` already returns plain data a CLI command
@@ -105,13 +97,6 @@ collide: this one continues from N-037.
   Error text repeats itself. The state-open failure printed the database path
   four times ("path=… - … - …"): `core.Describe` joins the same field from
   every wrap level. De-duplicate equal values per key.
-
-- **N-033** · raised `2026-1125-1436-reliability-review` · value low
-  Small performance wins; nothing is slow (pages render in 3–160 ms with
-  0–12 git processes each, measured). The watcher runs `git status` every 3 s
-  even with no browser connected (`internal/web/live.go`) — pause it while
-  the SSE hub has no clients. `gitx.Repo.Status` could be one `git status
-  --porcelain=v2 --branch` instead of three commands.
 
 - **N-034** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
   The state lock is a no-op where there is no `flock` — Windows, Solaris, AIX
@@ -250,6 +235,25 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-033** · raised `2026-1125-1436-reliability-review` · closed
+  2026-12-17 — both wins taken. `gitx.Repo.Status` is one `git status
+  --porcelain=v2 --branch --untracked-files=all` instead of rev-parse,
+  status and rev-list. Its entries are rewritten as the v1 lines
+  `Info.Dirty` always held, and an unborn branch needs no fallback any
+  more. The web app's watcher idles while the SSE hub has no clients,
+  auto-fetch included. On waking it refreshes the pulse and does not send
+  "changed", so a page that just loaded is not reloaded. Checked:
+  `TestV1Line`, `TestStatusAheadBehind` and the existing unborn-branch,
+  unmerged and detached tests. `cfgsync serve` with a git wrapper that
+  logs each call ran no `git status` in 10 s with no client, 3 in 10 s
+  with one `/events` stream, and none once it closed.
+
+- **N-028** · raised `2026-1125-1436-reliability-review` · closed
+  2026-12-17 — sync's confirm list and count name every file in a new
+  directory. `--untracked-files=all` is part of N-033's single status
+  call. Checked: `TestStatusListsFilesInANewDirectory`
+  (`newtool/a.toml` and `newtool/sub/b.toml` rather than `newtool/`).
 
 - **N-041** · raised `2026-1128-1100-readme-init-and-use` · closed
   2026-12-17 — removing an item now takes its link down on every machine.
