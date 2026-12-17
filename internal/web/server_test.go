@@ -209,3 +209,15 @@ func TestSSEStreamsAreSameOrigin(t *testing.T) {
 		t.Errorf("non-stream answer gained Access-Control-Allow-Origin = %q", got)
 	}
 }
+
+// Every event stream starts with a message as it opens. WebKit fires an
+// EventSource's open event only on the first body bytes, so without it
+// Safari showed "connecting…" until the hub's first heartbeat, up to 20 s.
+// The option is what is checked: a synthetic request does not capture a
+// stream's body, which goes straight to the connection. (End to end it was
+// checked with curl and Playwright's WebKit; see N-043.)
+func TestStreamsOpenWithAMessage(t *testing.T) {
+	if !serverOptions("127.0.0.1:0", nil).SSECfg.SendConnectedEvent {
+		t.Error("serverOptions does not open streams with a message")
+	}
+}

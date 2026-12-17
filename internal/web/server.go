@@ -187,7 +187,7 @@ func newServer(opts Options, ready chan struct{}) (*server, *rweb.Server, error)
 	srv.mu.Unlock()
 
 	addr := "127.0.0.1:" + strconv.Itoa(opts.Port)
-	s := rweb.NewServer(rweb.ServerOptions{Address: addr, ReadyChan: ready})
+	s := rweb.NewServer(serverOptions(addr, ready))
 	srv.web = s
 	// requestLog first, so it wraps guard and the requests guard refuses
 	// (wrong Host, no cookie, cross-origin POST) are in the log too — a
@@ -197,6 +197,22 @@ func newServer(opts Options, ready chan struct{}) (*server, *rweb.Server, error)
 	s.Use(srv.guard)
 	srv.routes(s)
 	return srv, s, nil
+}
+
+// serverOptions are the rweb options the control panel runs with.
+//
+// SSECfg.SendConnectedEvent: every event stream starts with one message
+// ("event: message", data "Connected"), written as it opens. WebKit
+// (Safari) fires an EventSource's open event only when the first body
+// bytes arrive, not on the response headers as Chrome does, and the hub
+// otherwise sends nothing until an event or its 20 s heartbeat — so in
+// Safari the top bar said "connecting…" for up to 20 s after every page
+// load, and the tabs sharing the stream "connecting… (shared)". Both stream
+// readers in ui.js (/events and a job's stream) parse each message as JSON
+// and skip one that is not, so the extra message changes nothing else.
+func serverOptions(addr string, ready chan struct{}) rweb.ServerOptions {
+	return rweb.ServerOptions{Address: addr, ReadyChan: ready,
+		SSECfg: rweb.SSECfg{SendConnectedEvent: true}}
 }
 
 // loadOrCreateToken returns the persisted access token, creating one on

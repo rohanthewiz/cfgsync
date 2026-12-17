@@ -38,7 +38,7 @@ collide: this one continues from N-037.
 - If an item's text stops being true, correct it in place; keep its ID and
   `raised`.
 
-**Next ID:** N-043
+**Next ID:** N-044
 
 ## Open
 
@@ -138,6 +138,23 @@ collide: this one continues from N-037.
   per-tab fallback) and CSS `color-mix()`. Worth a look in Safari and Firefox
   before relying on them. By the published support tables, together they need
   Safari 16.2+ and Firefox 113+ (`color-mix()` is the newest of them).
+  **Safari: checked 2026-12-17** (`2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari`) with
+  Playwright's WebKit 26.5, the Safari engine, against `cfgsync serve`. All
+  four features are present (`http://127.0.0.1` is a secure context, so Web
+  Locks are available). Three tabs shared one stream (Settings: "1
+  connected"), the second showed "live (shared)", and it took over when the
+  first closed. The ⌘K palette opened as a modal `<dialog>`, filtered, and
+  closed on Escape. `color-mix()` resolved in the top bar's background, and
+  a sync job ran from the sync page. The check found one defect, N-043
+  (fixed): the live indicator stayed "connecting…" for up to 20 s. Not
+  covered: the job page's live stream, since the job finished before its
+  page loaded.
+  **Left: Firefox.** Firefox Developer Edition 149 is installed, but it
+  could not start inside the agent's sandbox, neither for a headless
+  screenshot nor under Playwright's WebDriver BiDi launcher. To do by hand:
+  open the control panel in Firefox and check that the top bar's dot says
+  "live" within a second; a second tab says "live (shared)"; ⌘K opens the
+  palette; and the top bar is tinted (color-mix).
 
 ## Non-goals
 
@@ -159,6 +176,18 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-043** · raised `2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari` · closed
+  2026-12-17, `2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari` — Safari showed the live indicator as
+  "connecting…" for up to 20 s after each page load. Found checking N-022:
+  WebKit fires an EventSource's open event only on the first body bytes,
+  and rweb's hub sent none until an event or its 20 s heartbeat (measured:
+  headers at 0 s, `:keepalive` at 19.4 s). cfgsync now sets rweb's
+  `SSECfg.SendConnectedEvent`, so every stream opens with one
+  `event: message` / `data: Connected`, which both readers in `ui.js` skip
+  as non-JSON. Checked: curl sees the message within the first second, and
+  the WebKit run passes "tab 1 leads: live" (it failed before). Also
+  `TestStreamsOpenWithAMessage` on `serverOptions`.
 
 - **N-042** · raised `2026-1216-2001-claude-mods-skill-bar-sync` · closed
   2026-12-17 — cfgsync's part done; the config repo's part moved to
