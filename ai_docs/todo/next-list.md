@@ -78,11 +78,6 @@ collide: this one continues from N-037.
   the notice meaningful, at the cost of network traffic from shell startup
   and a notice that shows up one shell late.
 
-- **N-032** · raised `2026-1125-1436-reliability-review` · value low
-  Error text repeats itself. The state-open failure printed the database path
-  four times ("path=… - … - …"): `core.Describe` joins the same field from
-  every wrap level. De-duplicate equal values per key.
-
 - **N-034** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
   The state lock is a no-op where there is no `flock` — Windows, Solaris, AIX
   (`internal/state/lock_other.go`) — so two cfgsync processes there can still
@@ -220,6 +215,15 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-032** · raised `2026-1125-1436-reliability-review` · closed
+  2026-12-17 — `core.Describe` shows each field value once.
+  It reads `FieldsMapOfSliceOfAny`, one value per wrap level, rather than
+  splitting `FieldsMap`'s " - "-joined string, which would break a value
+  containing " - ". Distinct values stay, outermost first. Checked:
+  `TestDescribeDeduplicatesFields`, and an unreadable state file (chmod
+  000). The old build's warning had `path=<db> - <db> - <db>`, the new one
+  `path=<db>` once; the root error from the OS still names the path itself.
 
 - **N-030** · raised `2026-1125-1436-reliability-review` · closed
   2026-12-17 — manifest lint, all three parts. (a) `manifest.Parse`

@@ -2,6 +2,8 @@ package core
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -489,12 +491,29 @@ func GitSummary(info gitx.Info) string {
 // and key/values as fields beside the root error rather than in Error(), so
 // they are gathered here; the location/function fields it also records are
 // for logs and would only be noise in front of a user.
+//
+// Each key's values are de-duplicated, outermost first. Wrapping levels
+// often repeat a field — every layer of the state database's open names its
+// path — and serr's FieldsMap joins them all, so one failure used to print
+// "path=/x - /x - /x - /x". The values are taken from FieldsMapOfSliceOfAny,
+// one per wrap level, rather than by splitting FieldsMap's joined string,
+// which would break a value that itself contains " - ". Distinct values
+// are kept, in the same outer-to-inner order FieldsMap uses.
 func Describe(err error) string {
 	var se *serr.SErr
 	if !errors.As(err, &se) {
 		return err.Error()
 	}
-	fields := se.FieldsMap()
+	fields := map[string]string{}
+	for k, vals := range se.FieldsMapOfSliceOfAny() {
+		var uniq []string
+		for _, v := range vals {
+			if s := fmt.Sprint(v); s != "" && !slices.Contains(uniq, s) {
+				uniq = append(uniq, s)
+			}
+		}
+		fields[k] = strings.Join(uniq, " - ")
+	}
 	msg := err.Error()
 	if m := fields["msg"]; m != "" {
 		msg = m + ": " + msg
