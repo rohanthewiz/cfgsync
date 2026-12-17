@@ -190,7 +190,7 @@ collide: this one continues from N-037.
   `TestStreamsOpenWithAMessage` on `serverOptions`.
 
 - **N-042** · raised `2026-1216-2001-claude-mods-skill-bar-sync` · closed
-  2026-12-17 — cfgsync's part done; the config repo's part moved to
+  2026-12-17, `2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari` — cfgsync's part done; the config repo's part moved to
   rosync's list as N-104 (rosync `301a2c9`). `PlanAdopt` refuses a
   directory holding a git repository (a `.git` directory, or the `.git`
   file of a submodule or worktree, the directory itself included). The
@@ -202,7 +202,7 @@ collide: this one continues from N-037.
   --dry-run` on a scratch directory holding `git init`ed `vendor/lib`.
 
 - **N-036** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · closed
-  2026-12-17 — under an unknown machine name no guessed pending count is
+  2026-12-17, `2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari` — under an unknown machine name no guessed pending count is
   shown. The dashboard headline reads "no plan: machine name unknown"
   (linked to Health) instead of "N need attention" → `#plan`. The top bar's
   pill and the Dashboard nav badge show "?" and the pill links to Health
