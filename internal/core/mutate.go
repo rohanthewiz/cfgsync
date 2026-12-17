@@ -323,6 +323,17 @@ func PlanAdopt(e *Env, path, as string, tags, only []string) (*AdoptPlan, error)
 	if rel, err := filepath.Rel(e.Repo, live); err == nil && !strings.HasPrefix(rel, "..") {
 		return nil, serr.New("that path is inside the config repo; add it as an item instead", "path", path)
 	}
+	if nested := nestedGitRepo(live); nested != "" {
+		where := "contains a git repository (" + nested + ")"
+		if nested == "." {
+			where = "is itself a git repository"
+		}
+		return nil, serr.New("that directory "+where+". "+
+			"Sync stages with `git add --all`, which records a repository inside the config repo as a bare "+
+			"pointer to a commit, not its files, so every other machine would get an empty directory. "+
+			"Adopt the files beside it one by one, or leave the directory out",
+			"path", path, "repository", nested)
+	}
 
 	repoRel := strings.TrimSpace(as)
 	if repoRel == "" {
@@ -354,6 +365,42 @@ func PlanAdopt(e *Env, path, as string, tags, only []string) (*AdoptPlan, error)
 		return nil, err
 	}
 	return &AdoptPlan{Live: live, Item: item}, nil
+}
+
+// nestedGitRepo returns the first git repository found in the directory at
+// live — its path relative to live, such as "marketplaces/x" or "." for
+// live itself — or "" when there is none (or live is not a directory).
+//
+// A repository is recognised by a ".git" entry, directory or file: a
+// submodule or a linked worktree has a .git *file* naming where its git
+// directory lives, and git treats it as a repository all the same. The walk
+// stops at the first one, and symlinks are not followed (WalkDir does not),
+// matching what `git add` would see.
+//
+// This is a refusal rather than a warning because the failure is silent
+// where it matters: on the adopting machine everything still works (the
+// files are in the repo directory, under the nested .git), `git add --all`
+// prints only a hint, and the other clones get an empty directory.
+// Reproduced in a scratch repo: the nested repo was committed as a gitlink
+// (mode 160000) and nothing else.
+func nestedGitRepo(live string) string {
+	if fi, err := os.Stat(live); err != nil || !fi.IsDir() {
+		return ""
+	}
+	found := ""
+	_ = filepath.WalkDir(live, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil // an unreadable corner; adopt's own move will report real trouble
+		}
+		if d.Name() == ".git" && p != live {
+			if rel, err := filepath.Rel(live, filepath.Dir(p)); err == nil {
+				found = rel
+			}
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // Adopt carries out a plan:

@@ -272,3 +272,49 @@ func TestIsOwnFile(t *testing.T) {
 		}
 	}
 }
+
+// N-042: a directory holding a git repository — a clone, or a submodule or
+// worktree with a .git file — is refused, since sync would commit it as an
+// empty gitlink. One without is adopted as before.
+func TestPlanAdoptRefusesANestedRepo(t *testing.T) {
+	e := sandboxEnv(t)
+	mk := func(rel string, dir bool) {
+		t.Helper()
+		p := filepath.Join(e.Home, rel)
+		if dir {
+			if err := os.MkdirAll(p, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk("plugins/settings.json", false)
+	mk("plugins/marketplaces/official/.git", true) // a clone
+	mk("tool/a.toml", false)
+	mk("tool/sub/.git", false) // a submodule's .git file
+	mk("itself/.git", true)    // the directory is a repository
+	mk("plain/a.toml", false)
+	mk("plain/sub/b.toml", false)
+
+	for dir, nested := range map[string]string{
+		"plugins": "marketplaces/official", "tool": "sub", "itself": ".",
+	} {
+		_, err := PlanAdopt(e, filepath.Join(e.Home, dir), "", []string{"x"}, nil)
+		if err == nil {
+			t.Errorf("%s: adopt of a directory holding a repository was planned", dir)
+			continue
+		}
+		if !strings.Contains(Describe(err), "repository="+nested) {
+			t.Errorf("%s: error does not name %q: %s", dir, nested, Describe(err))
+		}
+	}
+	if _, err := PlanAdopt(e, filepath.Join(e.Home, "plain"), "", []string{"x"}, nil); err != nil {
+		t.Errorf("a directory without a repository was refused: %v", err)
+	}
+}
