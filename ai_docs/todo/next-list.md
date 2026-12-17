@@ -93,7 +93,9 @@ collide: this one continues from N-037.
   override". The identity gate fires when state cannot be *read*; a file
   truncated to zero length (a full disk, a bad restore), or one whose torn
   tail bytdb repairs silently, opens cleanly and empty, and apply then acts
-  on the hostname as before. By reading; not reproduced. One way to tell the
+  on the hostname as before. Reproduced on 2026-12-17 for the torn tail
+  (`2026-1217-1740-n029-n030-n032-doctor-manifest-lint-describe`): 300
+  random bytes in place of the file opened as an empty database. One way to tell the
   two apart: state that was readable once is never legitimately empty (the
   repo path is recorded on first use), so an empty database beside existing
   links into the repo is a sign of loss rather than of a new machine.
@@ -217,7 +219,7 @@ collide: this one continues from N-037.
 ## Closed
 
 - **N-032** · raised `2026-1125-1436-reliability-review` · closed
-  2026-12-17 — `core.Describe` shows each field value once.
+  2026-12-17, `2026-1217-1740-n029-n030-n032-doctor-manifest-lint-describe` — `core.Describe` shows each field value once.
   It reads `FieldsMapOfSliceOfAny`, one value per wrap level, rather than
   splitting `FieldsMap`'s " - "-joined string, which would break a value
   containing " - ". Distinct values stay, outermost first. Checked:
@@ -226,7 +228,7 @@ collide: this one continues from N-037.
   `path=<db>` once; the root error from the OS still names the path itself.
 
 - **N-030** · raised `2026-1125-1436-reliability-review` · closed
-  2026-12-17 — manifest lint, all three parts. (a) `manifest.Parse`
+  2026-12-17, `2026-1217-1740-n029-n030-n032-doctor-manifest-lint-describe` — manifest lint, all three parts. (a) `manifest.Parse`
   refuses a `dst` that is not `~`, `~/…` or absolute (`~user/…` and
   `$HOME/…` too, since the linker expands neither), so the web form and the
   raw editor refuse it as well. (b) `Manifest.Lint` finds a tag no machine
@@ -241,7 +243,7 @@ collide: this one continues from N-037.
   stops `status` with the message; typos show as two warnings).
 
 - **N-029** · raised `2026-1125-1436-reliability-review` · closed
-  2026-12-17 — `cfgsync doctor [-q] [--offline]` prints the Health page's
+  2026-12-17, `2026-1217-1740-n029-n030-n032-doctor-manifest-lint-describe` — `cfgsync doctor [-q] [--offline]` prints the Health page's
   checks. They are grouped by `core.CheckAreas` (now shared with the web
   page), worst first, each with its fix. `-q` shows only warnings and
   failures, and the exit status is 1 when a check fails. `core.DoctorCLI`
