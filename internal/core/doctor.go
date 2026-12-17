@@ -95,16 +95,16 @@ func Doctor(e *Env, r *StatusReport) []Check {
 	}
 
 	// ── links ──
-	pending, leftovers, srcMissing := 0, 0, 0
+	// r.Pending already counts the orphaned links (recorded links whose item
+	// left the manifest); they are leftovers in all but name, so the detail
+	// counts them with the leftovers.
+	pending, leftovers, srcMissing := r.Pending, len(r.Orphans), 0
 	for _, it := range r.Items {
 		switch it.Kind {
 		case KindLeftover:
 			leftovers++
 		case KindSrcMissing:
 			srcMissing++
-		}
-		if it.Kind.NeedsAction() {
-			pending++
 		}
 	}
 	switch {

@@ -547,11 +547,7 @@ func PlanSync(e *Env, fetch bool) (*SyncPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, s := range statuses {
-		if s.Kind.NeedsAction() {
-			p.Pending++
-		}
-	}
+	p.Pending = PendingCount(e, statuses)
 	return p, nil
 }
 

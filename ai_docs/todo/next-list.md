@@ -78,15 +78,6 @@ collide: this one continues from N-037.
   the notice meaningful, at the cost of network traffic from shell startup
   and a notice that shows up one shell late.
 
-- **N-027** · raised `2026-1125-1436-reliability-review` · value low
-  A link is orphaned when its item is removed on another machine. Reproduced:
-  with the item gone from the manifest (as after a pull), the link stayed and
-  neither `apply` nor `status` mentioned it. `core.DeleteItem` takes the link
-  down on the deleting machine only, and its own comment says why nothing
-  else can: "nothing would identify the link as ours any more". Wanted: apply
-  records the links it makes in state (dst → src), and prunes a recorded link
-  that no item claims any more and that still resolves into the repo.
-
 - **N-028** · raised `2026-1125-1436-reliability-review` · value low
   Sync's confirm list hides the files in a new directory. `git status
   --porcelain` collapses an untracked directory to `?? newtool/`, so "commit
@@ -141,7 +132,13 @@ collide: this one continues from N-037.
   two apart: state that was readable once is never legitimately empty (the
   repo path is recorded on first use), so an empty database beside existing
   links into the repo is a sign of loss rather than of a new machine.
-  Related to N-027, which would have apply record the links it makes.
+  N-027 (closed) now records the links apply makes, but that record is
+  empty too on every machine's first apply after upgrading, so it is no
+  sign by itself; "no settings at all" still is.
+  **Decision needed before building**: on that sign, should apply refuse
+  until the name is confirmed (with `cfgsync machine <name>`, or a new way
+  to say "the hostname is right", since a deliberate state reset looks the
+  same), or only warn in `status` and Health and carry on?
 
 - **N-036** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
   The dashboard under an unknown machine name still counts pending items
@@ -173,27 +170,6 @@ collide: this one continues from N-037.
   separate installs. Options if it is: a `CFGSYNC_MACHINE_ID` override, or
   mixing a random per-state value into the hash (which would bring back the
   false alarm after a state reset that the platform identifier avoids).
-
-- **N-041** · raised `2026-1128-1100-readme-init-and-use` · value medium
-  Removing an item leaves its links in place, and the web app says it does
-  not. `apply` only considers items the manifest still names
-  (`core/ops.go`: a leftover is a *listed* item that no longer applies here),
-  so once an `[[item]]` is deleted — by hand, or with the web app's Remove
-  with *Keep it working on this machine* unticked — every machine's link
-  stays, pointing at a repo file nothing manages. The Remove form's help
-  text ("Unticked, the link is removed and this machine no longer has the
-  file in place", `internal/web/pages.go`) and `DeleteItem`'s comment
-  ("without it, the next apply removes the link as a leftover",
-  `internal/core/mutate.go`) both claim otherwise. Checked in a sandbox:
-  item deleted by hand, `apply` reports nothing, the link is still there,
-  and `status -v` lists the file as not linked by any item. The README's
-  *Day to day* describes the actual behaviour, with a copy-back recipe.
-  Options: correct the two texts to match; or make unticked Remove prune
-  this machine's link (`linker.Prune`) before the manifest edit, which
-  still leaves other machines' links, unless apply learns to prune links
-  into the repo that no item claims (it would need to tell them from links
-  made by hand). Whichever is chosen, update the README's *Stop managing a
-  file*.
 
 - **N-042** · raised `2026-1216-2001-claude-mods-skill-bar-sync` · value low
   Claude Code plugins and mods on every machine. The skill-bar mod is done
@@ -274,6 +250,33 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-041** · raised `2026-1128-1100-readme-init-and-use` · closed
+  2026-12-17 — removing an item now takes its link down on every machine.
+  Premise corrected on the way: the web app's Remove already pruned *this*
+  machine's link when unticked, so its help text was true; the wrong text
+  was `DeleteItem`'s doc comment, and the README's *Stop managing a file*
+  described the old behaviour. The fix is N-027's (apply removes recorded
+  links no item names). The comment, the Remove form ("Other machines remove
+  their link at their next apply or sync") and the README were rewritten to
+  match. Checked as N-027.
+
+- **N-027** · raised `2026-1125-1436-reliability-review` · closed
+  2026-12-17 — apply records its links and removes orphans. State has a
+  `links` table (dst → src). Apply removes a recorded link that no item
+  names and that `linker.Owns` still finds to be cfgsync's (resolves to
+  the recorded src, or dangles with exactly the target apply writes, and
+  is not inside the repo). It does this before linking items, then updates
+  the record from the filesystem; a run that changes nothing writes
+  nothing. The first apply after upgrading records the links already in
+  place. Adopt records its link. `status`, Health, the top bar and the sync
+  page count orphans as pending; `status` lists them as `x`. Checked:
+  `orphans_test.go` (deleted elsewhere; a link made by hand into the repo
+  is untouched; a repointed link is kept and its record forgotten; a
+  `git rm`ed file's dangling link goes; first apply records; adopt
+  records), `TestOwns`, `TestLinksRoundTrip`, and the built binary in a
+  scratch home (item deleted by hand: `status` lists it, the dry run plans
+  it, apply removes it once, and the hand-made link stays).
 
 - **N-021** · raised `2026-1003-0921-control-panel-web-revamp` · closed
   2026-11-28, `2026-1128-1204-n021-rweb-v030-sse-cors` — SSE streams carry no wildcard CORS header.

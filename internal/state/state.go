@@ -13,6 +13,9 @@
 //	                  "when did this machine last sync?".
 //	jobs              transcripts of syncs run from the web app, so a run
 //	                  that failed can still be read after the tab is closed.
+//	links             the links apply has put in place here (dst → src), so
+//	                  a link whose item has since left the manifest can
+//	                  still be recognised as cfgsync's and removed.
 //	settings.ui.*     the web app's preferences (theme, auto-fetch, …).
 //
 // # When state is unavailable
@@ -133,6 +136,9 @@ var schema = []string{
 		status   text NOT NULL,
 		summary  text NOT NULL,
 		output   text NOT NULL)`,
+	// links: one row per link cfgsync has in place on this machine, keyed
+	// by the absolute destination; src is repo-relative. See links.go.
+	`CREATE TABLE IF NOT EXISTS links (dst text PRIMARY KEY, src text NOT NULL)`,
 }
 
 // Dir is cfgsync's own per-machine directory. Everything cfgsync keeps on a

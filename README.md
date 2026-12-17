@@ -271,19 +271,23 @@ What those do, in more detail:
   or use the web app's Machines page.
 - **Stop managing a file.** Delete its `[[item]]` from `cfgsync.toml` (or
   remove it on its page in the web app), then `sync`. The file stays in the
-  repo, and `apply` leaves alone the links of items the manifest no longer
-  names: on each machine the old link keeps working, now pointing at a
-  repo file nothing manages (`status -v` lists it). Where the file should
-  stay, replace the link with a plain copy — the web app's *Keep it working
-  on this machine* does that on the machine you remove the item from, and
-  elsewhere, for a file or a directory alike:
+  repo (`status -v` lists it as unlinked), and every machine's link to it
+  goes: on the machine you remove it from at once (web app) or at the next
+  `apply`, and on the others at their next `sync`. `status` lists such a
+  link until then, and `apply` removes only links it recorded making, so a
+  link into the repo made by hand is left alone. Where the file should
+  stay, keep a plain copy instead — the web app's *Keep it working on this
+  machine* does that on the machine you remove the item from; elsewhere,
+  copy it back after the `sync` that removed the link, for a file or a
+  directory alike:
 
   ```sh
-  f=~/.foo; t=$(readlink "$f") && rm "$f" && cp -R "$t" "$f"
+  cp -R <repo>/<src> ~/.foo
   ```
 
-  Only once no machine links it, `git rm` the repo copy if you no longer
-  want it.
+  Once no machine needs it, `git rm` the repo copy if you no longer want
+  it. Doing that in the same commit as the item's removal is fine: the
+  links it leaves dangling are removed all the same.
 - **From anywhere.** After the first command run inside the repo, cfgsync
   remembers where it is, so every command works from any directory (see
   *Per-machine state* for the full lookup order).
@@ -362,7 +366,8 @@ Prefer the lightest tool that works:
 
 `apply` makes this machine match the manifest: it creates missing links,
 repairs ones pointing elsewhere, and removes links into the repo for items
-this machine no longer takes. Nothing real is ever destroyed: a file in the
+this machine no longer takes, or that the manifest no longer lists (only
+links it recorded making; see *Per-machine state*). Nothing real is ever destroyed: a file in the
 way is moved to `<name>.bak-<timestamp>`, and the only thing apply deletes is
 a symlink pointing into the repo. Re-running is harmless.
 
@@ -500,12 +505,15 @@ script. `internal/web/server.go` has the reasoning.
 
 cfgsync keeps a little state on each machine, outside the repo, in
 `~/.config/cfgsync/`: a bytdb database (`cfgsync.bytdb`: the name override,
-the repo's location, the apply/sync log, web app preferences and sync
-transcripts), the editor's backups and the Monaco cache.
+the repo's location, the links apply has put in place, the apply/sync log,
+web app preferences and sync transcripts), the editor's backups and the
+Monaco cache.
 
 Deleting the database loses the log and preferences, and one thing that
 matters: a name set with `cfgsync machine <name>`. Set it again before the
-next apply. If the database cannot be read, `apply` and `sync` refuse to run
+next apply. The record of links is rebuilt by that apply from the links it
+finds in place; a link whose item was removed in the meantime is no longer
+recognised as cfgsync's and stays until removed by hand. If the database cannot be read, `apply` and `sync` refuse to run
 rather than take the machine for its hostname — under the wrong name, apply
 would remove the links of every item the hostname does not qualify for.
 `status` and the web app still work and say what is wrong.
@@ -532,7 +540,7 @@ internal/linker    inspect / create / prune symlinks, adopt
 internal/gitx      the git commands needed, via the git binary (incl. a temp-index preview of a commit)
 internal/version   build identification from the Go toolchain's stamp, and ordering across machines
 internal/monaco    one-time, hash-verified install of the Monaco editor
-internal/state     per-machine bytdb store: settings, event log, sync transcripts
+internal/state     per-machine bytdb store: settings, recorded links, event log, sync transcripts
 ```
 
 The rule that keeps the CLI and the web app honest: `internal/core` returns

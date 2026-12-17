@@ -74,6 +74,14 @@ func TestReadsDoNotGrowTheFile(t *testing.T) {
 	if _, err := again.Jobs(10); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := again.Links(); err != nil {
+		t.Fatal(err)
+	}
+	// An apply that changed no link passes nothing to record; that must not
+	// write either.
+	if err := again.UpdateLinks(nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	if after := fileSize(t, path); after != before {
 		t.Errorf("file grew from %d to %d bytes across reads", before, after)
 	}

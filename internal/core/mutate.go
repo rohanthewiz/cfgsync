@@ -114,8 +114,13 @@ func (e *Env) requireSrc(src string) error {
 // DeleteItem removes item index from the manifest. The repo file stays (it
 // will show up under Unlinked). With keepLive, this machine's link is first
 // replaced by a real copy, so deleting the item does not take a working
-// config away from the machine doing the deleting; without it, the next
-// apply removes the link as a leftover.
+// config away from the machine doing the deleting; without it, this
+// machine's link is removed here and now.
+//
+// Other machines are not this call's to change. They see the deletion at
+// their next pull, and their next apply removes the link as an orphan —
+// recognised from the record of links apply has made there (orphans.go),
+// since the manifest no longer names it. keepLive covers only this machine.
 //
 // Restore runs before the manifest edit: if the copy fails, nothing has
 // changed yet and the error is the whole story.
@@ -364,6 +369,9 @@ func Adopt(e *Env, p *AdoptPlan) error {
 	if err := e.Link.Adopt(p.Live, p.Item.Src, false); err != nil {
 		return err
 	}
+	// Recorded now rather than left to the next apply, so the link is
+	// known to be cfgsync's even if the item is deleted before then.
+	e.recordLink(p.Live, p.Item.Src)
 	if err := e.editManifest(func(d *manifest.Doc) error { d.AddItem(p.Item); return nil }); err != nil {
 		return serr.Wrap(err, "file was moved and linked, but the manifest entry must be added by hand")
 	}

@@ -81,7 +81,8 @@ type StatusReport struct {
 	LastApply     *state.Event
 	LastSync      *state.Event
 	Items         []ItemStatus
-	Pending       int // items for which apply would do something
+	Orphans       []OrphanLink // recorded links whose item has left the manifest (orphans.go)
+	Pending       int          // changes apply would make: items needing action, plus orphans
 }
 
 // Status gathers the report. fetch controls whether the remote is contacted.
@@ -107,6 +108,8 @@ func Status(e *Env, fetch bool) (*StatusReport, error) {
 	if r.Items, err = ItemStatuses(e, e.Machine); err != nil {
 		return nil, err
 	}
+	r.Orphans = Orphans(e)
+	r.Pending = len(r.Orphans)
 	for _, it := range r.Items {
 		if it.Kind.NeedsAction() {
 			r.Pending++
@@ -181,16 +184,16 @@ const (
 	ActLink                  // created a new link
 	ActRepoint               // replaced a link that pointed elsewhere
 	ActBackup                // moved a real file aside, then linked
-	ActPrune                 // removed a leftover link
+	ActPrune                 // removed a leftover or orphaned link
 	ActSkip                  // item does not apply; nothing in place
 	ActFailed
 )
 
 // ApplyStep is one line of an apply run.
 type ApplyStep struct {
-	Index  int
-	Item   manifest.Item
-	Dst    string // display form
+	Index  int           // manifest position; -1 for an orphaned link, which has no item
+	Item   manifest.Item // for an orphan: only Src and Dst, as recorded
+	Dst    string        // display form
 	Action Action
 	Reason string // ActPrune/ActSkip: why the item does not apply
 	Target string // ActRepoint: the previous link target
@@ -238,6 +241,12 @@ func (r *ApplyReport) Summary() string {
 // its output is a plan, and a plan worked out for a guessed machine name is
 // a list of links "to remove" that should not be removed — better to say
 // why there is no plan than to print that one.
+//
+// A run has three passes:
+//
+//	orphans ─▶ remove recorded links whose item is gone   (orphans.go)
+//	items   ─▶ link, repoint, back up, or prune leftovers (manifest order)
+//	record  ─▶ note in state the links now in place       (not when dry)
 func Apply(e *Env, dry bool) (*ApplyReport, error) {
 	if err := e.RequireIdentity(); err != nil {
 		return nil, err
@@ -253,6 +262,15 @@ func Apply(e *Env, dry bool) (*ApplyReport, error) {
 		Stamp:     linker.Stamp(time.Now()),
 	}
 	claimed := claimedDsts(e, decisions)
+
+	// Read once, before anything changes: both the orphan pass and the
+	// record update at the end compare against the record as it was.
+	rec := e.recordedLinks()
+	pruneOrphans(e, rec, r)
+
+	// applied collects the applying items whose link is in place after
+	// this run, for the record (reconcileLinks).
+	applied := map[string]string{}
 
 	for i, d := range decisions {
 		step := ApplyStep{Index: i, Item: d.Item, Dst: e.ShortDst(d.Item.Dst), Reason: d.Reason}
@@ -297,10 +315,14 @@ func Apply(e *Env, dry bool) (*ApplyReport, error) {
 			step.Action = ActLink
 			r.Changed++
 		}
+		if step.Action != ActFailed {
+			applied[e.Link.ExpandDst(d.Item.Dst)] = d.Item.Src
+		}
 		r.Steps = append(r.Steps, step)
 	}
 
 	if !dry {
+		reconcileLinks(e, rec, applied)
 		e.LogEvent("apply", r.Summary())
 	}
 	return r, nil

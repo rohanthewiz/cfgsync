@@ -220,3 +220,70 @@ func TestRestoreLeavesForeignFilesAlone(t *testing.T) {
 		t.Errorf("Restore overwrote a real file: %q", got)
 	}
 }
+
+// Owns is the ownership test for a recorded link whose item is gone. Each
+// case is a thing that may sit at a recorded dst; only the first two are
+// cfgsync's to remove.
+func TestOwns(t *testing.T) {
+	l := sandbox(t)
+	link := func(name, target string) string {
+		p := filepath.Join(l.Home, name)
+		must(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		must(t, os.Symlink(target, p))
+		return "~/" + name
+	}
+
+	// A link resolving to src: ours.
+	ok := link("ok", l.SrcPath("git/cfg"))
+	// A dangling link whose target is exactly what Apply writes for src,
+	// as after the repo file was `git rm`ed: ours.
+	gone := link("gone", l.SrcPath("git/removed"))
+	// A dangling link to some other path: not ours.
+	elsewhere := link("elsewhere", filepath.Join(l.Repo, "git", "other"))
+	// A link to a file outside the repo: not ours.
+	must(t, os.WriteFile(filepath.Join(l.Home, "plain"), []byte("x"), 0o644))
+	foreign := link("foreign", filepath.Join(l.Home, "plain"))
+
+	for _, c := range []struct {
+		src, dst string
+		want     bool
+	}{
+		{"git/cfg", ok, true},
+		{"git/removed", gone, true},
+		{"git/other-name", elsewhere, false},
+		{"git/cfg", foreign, false},
+		{"git/cfg", "~/plain", false},   // a real file
+		{"git/cfg", "~/missing", false}, // nothing there
+	} {
+		if got := l.Owns(c.src, c.dst); got != c.want {
+			t.Errorf("Owns(%s, %s) = %v, want %v", c.src, c.dst, got, c.want)
+		}
+	}
+
+	// A dst reached through another item's directory link lies inside the
+	// repo. A symlink found there belongs to the repo's content and must
+	// never be removed, even when it resolves to the recorded src.
+	must(t, os.MkdirAll(filepath.Join(l.Repo, "dir"), 0o755))
+	must(t, os.Symlink(l.SrcPath("git/cfg"), filepath.Join(l.Repo, "dir", "inner")))
+	link("dirlink", filepath.Join(l.Repo, "dir"))
+	if l.Owns("git/cfg", "~/dirlink/inner") {
+		t.Error("a symlink inside the repo, reached through a directory link, was taken for cfgsync's")
+	}
+	if removed, err := l.PruneOwned("git/cfg", "~/dirlink/inner"); removed || err != nil {
+		t.Errorf("PruneOwned inside the repo: removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Lstat(filepath.Join(l.Repo, "dir", "inner")); err != nil {
+		t.Fatal("PruneOwned removed a symlink inside the repo")
+	}
+
+	// PruneOwned removes what Owns accepts, and only the link.
+	if removed, err := l.PruneOwned("git/cfg", ok); !removed || err != nil {
+		t.Fatalf("PruneOwned(ok): removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Lstat(filepath.Join(l.Home, "ok")); err == nil {
+		t.Error("owned link still in place")
+	}
+	if _, err := os.Stat(l.SrcPath("git/cfg")); err != nil {
+		t.Error("PruneOwned touched the repo file")
+	}
+}

@@ -179,6 +179,65 @@ func (l Linker) Prune(src, dst string) error {
 	return nil
 }
 
+// Owns reports whether dst is a link cfgsync made for src, judged from the
+// filesystem alone. It is the test for a recorded link whose item has left
+// the manifest (core's orphan pass), where the manifest can no longer vouch
+// for it, so it is stricter than IsLeftover in one way and looser in one:
+//
+//   - Stricter: dst's parent directory must not resolve into the repo. A
+//     dst reached through another item's directory link names a path inside
+//     the checkout, and a symlink found there is part of the repo's content,
+//     not a link of cfgsync's on this machine.
+//   - Looser: a dangling link counts when its target is exactly the
+//     absolute path Apply writes for src. That is the usual state after an
+//     item is deleted and its repo file `git rm`ed in the same commit, and
+//     the target text is evidence enough — removing a link to a file that
+//     no longer exists loses nothing.
+//
+// A link pointing anywhere else — repointed by hand since, say — is not
+// cfgsync's any more, whatever the record says.
+func (l Linker) Owns(src, dst string) bool {
+	abs := l.ExpandDst(dst)
+	fi, err := os.Lstat(abs)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return false // nothing there, or a real file: never ours to remove
+	}
+	if parent, err := filepath.EvalSymlinks(filepath.Dir(abs)); err != nil || l.inRepo(parent) {
+		return false
+	}
+	if l.Inspect(src, dst).State == OK {
+		return true
+	}
+	target, err := os.Readlink(abs)
+	return err == nil && target == l.SrcPath(src)
+}
+
+// inRepo reports whether the resolved path p is the repo or lies inside it.
+// The repo root is resolved too, so a checkout reached through a symlink
+// (/var → /private/var on macOS) compares equal.
+func (l Linker) inRepo(p string) bool {
+	root, err := filepath.EvalSymlinks(l.Repo)
+	if err != nil {
+		root = l.Repo
+	}
+	rel, err := filepath.Rel(root, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// PruneOwned removes dst if Owns says it is cfgsync's link for src, and
+// reports whether it did. Like Prune, it decides for itself rather than
+// trusting the caller, so the only thing it can ever delete is a symlink.
+func (l Linker) PruneOwned(src, dst string) (bool, error) {
+	if !l.Owns(src, dst) {
+		return false, nil
+	}
+	abs := l.ExpandDst(dst)
+	if err := os.Remove(abs); err != nil {
+		return false, serr.Wrap(err, "could not remove link", "dst", abs)
+	}
+	return true, nil
+}
+
 // Stamp formats a backup suffix: <name>.bak-YYYYMMDD-HHMMSS, the shell
 // script's format, so backups made by either sort and read alike.
 func Stamp(t time.Time) string { return t.Format("20060102-150405") }

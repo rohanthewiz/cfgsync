@@ -65,10 +65,17 @@ func cmdStatus(args []string) error {
 		}
 		fmt.Printf("  %s  %-40s %s\n", it.Kind.Marker(), it.Dst, note)
 	}
+	// Orphans have no item to list them under: their [[item]] is gone. Same
+	// marker as a leftover, since apply treats them alike.
+	for _, o := range r.Orphans {
+		fmt.Printf("  %s  %-40s %s  (still linked, but %s)\n", core.KindLeftover.Marker(), o.Dst, o.Src, core.OrphanReason)
+	}
 
 	fmt.Println()
 	if r.Pending > 0 {
-		fmt.Printf("%d item(s) need attention — `cfgsync apply --dry-run` to preview, `cfgsync apply` to fix\n", r.Pending)
+		// "link(s)", not "item(s)": the count includes orphaned links,
+		// which have no item.
+		fmt.Printf("%d link(s) need attention — `cfgsync apply --dry-run` to preview, `cfgsync apply` to fix\n", r.Pending)
 	} else {
 		fmt.Println("all links in place")
 	}

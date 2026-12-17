@@ -109,11 +109,7 @@ func (srv *server) computePulse() pulse {
 	p.LastFetch = git.LastFetch()
 	p.Rebase = git.RebaseInProgress()
 	if items, err := core.ItemStatuses(e, e.Machine); err == nil {
-		for _, it := range items {
-			if it.Kind.NeedsAction() {
-				p.Pending++
-			}
-		}
+		p.Pending = core.PendingCount(e, items)
 	} else {
 		p.Err = core.Describe(err)
 	}

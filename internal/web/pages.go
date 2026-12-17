@@ -853,7 +853,8 @@ func itemPage(ctx rweb.Context, e *core.Env) error {
 				}),
 				panel(b, "Remove", "", func() {
 					b.Form("method", "post", "action", "/items/"+strconv.Itoa(idx)+"/delete").R(
-						b.P().T("Removes the item from cfgsync.toml on every machine. The file stays in the repo."),
+						b.P().T("Removes the item from cfgsync.toml on every machine. The file stays in the repo. ",
+							"Other machines remove their link at their next apply or sync."),
 						b.Wrap(func() {
 							if st.Kind != core.KindOK {
 								return // nothing linked here, so nothing to keep
