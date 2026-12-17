@@ -10,6 +10,7 @@
 //	cfgsync adopt   <path> [--as p] ...    move a live file into the repo
 //	cfgsync sync    [-m msg] [-y]          commit, pull, apply, push
 //	cfgsync machine [name | --clear]       show or set this machine's name
+//	cfgsync doctor  [-q] [--offline]       the health checks, as text
 //	cfgsync serve   [--port n] [--open]    the same, as a local web app
 //	cfgsync version                        this binary's build
 //
@@ -39,6 +40,7 @@ const usage = `cfgsync — keep this machine's config in step with a config repo
   cfgsync machine [name | --clear]     show or set the name this machine goes by
                   [--tags a,b]         register this machine in cfgsync.toml / set its tags
                   [--claim entry]      rename a placeholder entry (e.g. workmac) to this machine
+  cfgsync doctor  [-q] [--offline]     the web app's health checks, each with its fix (-q: problems only)
   cfgsync serve   [--port n] [--open]  browse all of the above at http://127.0.0.1:7420
   cfgsync version                      this binary's build, and how to update it
 
@@ -59,6 +61,7 @@ func main() {
 		"adopt":   cmdAdopt,
 		"sync":    cmdSync,
 		"machine": cmdMachine,
+		"doctor":  cmdDoctor,
 		"serve":   cmdServe,
 	}
 	switch name := os.Args[1]; name {

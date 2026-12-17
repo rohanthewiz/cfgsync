@@ -16,6 +16,7 @@ cfgsync status          who am I, is the repo current, is every link in place
 cfgsync apply           create/repair links; remove links no longer wanted here
 cfgsync adopt <path>    move a live file into the repo, link it back, record it
 cfgsync sync            commit local edits -> pull --rebase -> apply -> heartbeat -> push
+cfgsync doctor          the health checks (the web app's Health page), each with its fix
 cfgsync serve           the control panel: all of the above, live, in the browser
 cfgsync version         this build, and the command that updates it
 ```
@@ -242,6 +243,7 @@ is an edit to the repo, waiting to be synced.
 | --- | --- |
 | publish your edits and take everyone else's | `cfgsync sync` |
 | see where this machine stands | `cfgsync status` — name, tags, repo state, every link |
+| check for drift and its fixes | `cfgsync doctor` (`-q` for problems only; exits 1 if a check fails) |
 | bring another file in | `cfgsync adopt <path>`, then `cfgsync sync` |
 | … only for some machines | `cfgsync adopt <path> --tags work` (or `--only laptop`) |
 | change a machine's tags | on that machine: `cfgsync machine --tags work,mac,linux`, then `apply`, then `sync` |

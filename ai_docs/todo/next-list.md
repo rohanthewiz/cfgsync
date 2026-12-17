@@ -78,12 +78,6 @@ collide: this one continues from N-037.
   the notice meaningful, at the cost of network traffic from shell startup
   and a notice that shows up one shell late.
 
-- **N-029** · raised `2026-1125-1436-reliability-review` · value low
-  No `cfgsync doctor`. The health checks are reachable only from the
-  browser, though `core.Doctor` already returns plain data a CLI command
-  could print. (`cfgsync version` was added in the split, and the install
-  checks now compare stamped versions rather than file times.)
-
 - **N-030** · raised `2026-1125-1436-reliability-review` · value low
   Manifest lint. (a) A relative `dst` ("relative/place") is accepted, and
   apply would link it relative to the working directory — reproduced as far
@@ -235,6 +229,17 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-029** · raised `2026-1125-1436-reliability-review` · closed
+  2026-12-17 — `cfgsync doctor [-q] [--offline]` prints the Health page's
+  checks. They are grouped by `core.CheckAreas` (now shared with the web
+  page), worst first, each with its fix. `-q` shows only warnings and
+  failures, and the exit status is 1 when a check fails. `core.DoctorCLI`
+  leaves out "this running server is the cfgsync on PATH", which means
+  something only inside `cfgsync serve`. Three fix texts that named only a
+  web page now name the command as well. Checked: `TestRenderChecks`, and
+  the built binary on a scratch repo (exit 1 on its failing email check;
+  `-q` output).
 
 - **N-033** · raised `2026-1125-1436-reliability-review` · closed
   2026-12-17, `2026-1217-1730-n027-n041-n028-n033-orphan-links-status-v2` — both wins taken. `gitx.Repo.Status` is one `git status

@@ -9,8 +9,8 @@ import (
 )
 
 // healthPage shows every check core.Doctor runs, grouped by area, worst
-// first within each group. The checks and their wording live in core so a
-// future `cfgsync doctor` command would say the same things.
+// first within each group. The checks and their wording live in core so
+// `cfgsync doctor` says the same things.
 func healthPage(ctx rweb.Context, e *core.Env) error {
 	r, err := core.Status(e, false)
 	if err != nil {
@@ -20,9 +20,6 @@ func healthPage(ctx rweb.Context, e *core.Env) error {
 	byLevel := map[core.CheckLevel]int{}
 	for _, c := range checks {
 		byLevel[c.Level]++
-	}
-	areas := []struct{ key, title string }{
-		{"machine", "This machine"}, {"links", "Links"}, {"git", "Repository"}, {"remote", "Remote"}, {"fleet", "Other machines"}, {"install", "Installation"},
 	}
 
 	return ctx.WriteHTML(layout(ctx, e, "/health", "Health", func(b *element.Builder) {
@@ -69,11 +66,11 @@ func healthPage(ctx rweb.Context, e *core.Env) error {
 		)
 
 		b.DivClass("grid g-2").R(b.Wrap(func() {
-			for _, a := range areas {
+			for _, a := range core.CheckAreas {
 				var in []core.Check
 				for _, lvl := range []core.CheckLevel{core.CheckFail, core.CheckWarn, core.CheckInfo, core.CheckOK} {
 					for _, c := range checks {
-						if c.Area == a.key && c.Level == lvl {
+						if c.Area == a.Key && c.Level == lvl {
 							in = append(in, c)
 						}
 					}
@@ -81,7 +78,7 @@ func healthPage(ctx rweb.Context, e *core.Env) error {
 				if len(in) == 0 {
 					continue
 				}
-				panel(b, a.title, strconv.Itoa(len(in)), func() {
+				panel(b, a.Title, strconv.Itoa(len(in)), func() {
 					b.UlClass("checks").R(b.Wrap(func() {
 						for _, c := range in {
 							checkRow(b, c)

@@ -42,9 +42,29 @@ type Check struct {
 	Fix    string // what to do; empty when Level is OK
 }
 
-// Doctor runs every check. r is the status report the caller already has,
-// so the links are not inspected twice.
-func Doctor(e *Env, r *StatusReport) []Check {
+// CheckArea is one group of checks, in the order front ends show them.
+type CheckArea struct{ Key, Title string }
+
+// CheckAreas lists every Check.Area, in display order, with its heading.
+// Shared so the Health page and `cfgsync doctor` group alike.
+var CheckAreas = []CheckArea{
+	{"machine", "This machine"}, {"links", "Links"}, {"git", "Repository"},
+	{"remote", "Remote"}, {"fleet", "Other machines"}, {"install", "Installation"},
+}
+
+// Doctor runs every check, as the web app's Health page shows them. r is
+// the status report the caller already has, so the links are not inspected
+// twice.
+func Doctor(e *Env, r *StatusReport) []Check { return runChecks(e, r, true) }
+
+// DoctorCLI is Doctor for `cfgsync doctor`. The difference is one check:
+// "this running server is the cfgsync on PATH" compares the binary running
+// the checks with PATH's, which means something only when the binary
+// running them is `cfgsync serve`. From the CLI it is the command just
+// typed, so the check would report on the wrong thing.
+func DoctorCLI(e *Env, r *StatusReport) []Check { return runChecks(e, r, false) }
+
+func runChecks(e *Env, r *StatusReport, serving bool) []Check {
 	git := gitx.Repo{Dir: e.Repo}
 	var out []Check
 	add := func(c Check) { out = append(out, c) }
@@ -56,7 +76,7 @@ func Doctor(e *Env, r *StatusReport) []Check {
 	} else {
 		add(Check{Area: "machine", Name: "This machine is described in the manifest", Level: CheckWarn,
 			Detail: r.Machine + " has no [machines] entry, so only untagged items apply",
-			Fix:    "Register it on the Machines page, or claim a placeholder entry"})
+			Fix:    "Register it (cfgsync machine --tags …, or the Machines page), or claim a placeholder entry (cfgsync machine --claim <entry>)"})
 	}
 	// Two checks, because they fail differently. State being unavailable
 	// costs the log and the preferences, which is an inconvenience. Not
@@ -113,7 +133,7 @@ func Doctor(e *Env, r *StatusReport) []Check {
 	default:
 		add(Check{Area: "links", Name: "Every link is in place", Level: CheckWarn,
 			Detail: fmt.Sprintf("%d item(s) need attention (%d leftover)", pending, leftovers),
-			Fix:    "Apply — the plan is on the dashboard"})
+			Fix:    "Apply (cfgsync apply; the plan is on the dashboard)"})
 	}
 	if srcMissing > 0 {
 		add(Check{Area: "links", Name: "Every item's repo path exists", Level: CheckFail,
@@ -138,7 +158,7 @@ func Doctor(e *Env, r *StatusReport) []Check {
 	if git.RebaseInProgress() {
 		add(Check{Area: "git", Name: "No rebase is stopped half-way", Level: CheckFail,
 			Detail: "a pull --rebase stopped; conflicted: " + joinOr(git.Conflicts(), "none listed"),
-			Fix:    "Resolve in an editor and `git rebase --continue`, or abort it from the Git page"})
+			Fix:    "Resolve in an editor and `git rebase --continue`, or abort it (`git rebase --abort`, or from the Git page)"})
 	}
 	if !info.HasUpstream {
 		add(Check{Area: "git", Name: "The branch tracks a remote", Level: CheckWarn,
@@ -186,7 +206,7 @@ func Doctor(e *Env, r *StatusReport) []Check {
 	out = append(out, fleetChecks(e, time.Now())...)
 
 	// ── install ──
-	out = append(out, binaryChecks(e)...)
+	out = append(out, binaryChecks(e, serving)...)
 	return out
 }
 
@@ -240,7 +260,10 @@ func ApplyBackups(e *Env) []string {
 // time: cfgsync's sources are not in the config repo, so there is nothing
 // local to compare a binary's age against. "Newest" means newest in use
 // across the fleet, which is what can have written into the manifest.
-func binaryChecks(e *Env) []Check {
+//
+// serving is false from the CLI, which leaves out the running-server check
+// (see DoctorCLI).
+func binaryChecks(e *Env, serving bool) []Check {
 	// This machine's own heartbeat is left out: it records the binary that
 	// last synced, which may since have been replaced by the one checked
 	// below.
@@ -287,7 +310,7 @@ func binaryChecks(e *Env) []Check {
 	// it is the one that is out of date. Compared field by field rather
 	// than by "is it older": a server started from a different checkout, or
 	// with go run, is just as much "not what the CLI runs".
-	if err == nil {
+	if err == nil && serving {
 		running := version.Current()
 		const servingName = "This running server is the cfgsync on PATH"
 		switch {
