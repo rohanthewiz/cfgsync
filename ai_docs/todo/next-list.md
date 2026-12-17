@@ -237,7 +237,7 @@ collide: this one continues from N-037.
 ## Closed
 
 - **N-033** · raised `2026-1125-1436-reliability-review` · closed
-  2026-12-17 — both wins taken. `gitx.Repo.Status` is one `git status
+  2026-12-17, `2026-1217-1730-n027-n041-n028-n033-orphan-links-status-v2` — both wins taken. `gitx.Repo.Status` is one `git status
   --porcelain=v2 --branch --untracked-files=all` instead of rev-parse,
   status and rev-list. Its entries are rewritten as the v1 lines
   `Info.Dirty` always held, and an unborn branch needs no fallback any
@@ -250,13 +250,13 @@ collide: this one continues from N-037.
   with one `/events` stream, and none once it closed.
 
 - **N-028** · raised `2026-1125-1436-reliability-review` · closed
-  2026-12-17 — sync's confirm list and count name every file in a new
+  2026-12-17, `2026-1217-1730-n027-n041-n028-n033-orphan-links-status-v2` — sync's confirm list and count name every file in a new
   directory. `--untracked-files=all` is part of N-033's single status
   call. Checked: `TestStatusListsFilesInANewDirectory`
   (`newtool/a.toml` and `newtool/sub/b.toml` rather than `newtool/`).
 
 - **N-041** · raised `2026-1128-1100-readme-init-and-use` · closed
-  2026-12-17 — removing an item now takes its link down on every machine.
+  2026-12-17, `2026-1217-1730-n027-n041-n028-n033-orphan-links-status-v2` — removing an item now takes its link down on every machine.
   Premise corrected on the way: the web app's Remove already pruned *this*
   machine's link when unticked, so its help text was true; the wrong text
   was `DeleteItem`'s doc comment, and the README's *Stop managing a file*
@@ -266,7 +266,7 @@ collide: this one continues from N-037.
   match. Checked as N-027.
 
 - **N-027** · raised `2026-1125-1436-reliability-review` · closed
-  2026-12-17 — apply records its links and removes orphans. State has a
+  2026-12-17, `2026-1217-1730-n027-n041-n028-n033-orphan-links-status-v2` — apply records its links and removes orphans. State has a
   `links` table (dst → src). Apply removes a recorded link that no item
   names and that `linker.Owns` still finds to be cfgsync's (resolves to
   the recorded src, or dangles with exactly the target apply writes, and
