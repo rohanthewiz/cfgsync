@@ -72,11 +72,17 @@ func cmdStatus(args []string) error {
 	}
 
 	fmt.Println()
-	if r.Pending > 0 {
+	switch {
+	case e.IdentityErr != nil:
+		// The rows above are under the hostname, a guess, and apply refuses
+		// until the name is known; a count and "cfgsync apply" would point
+		// at a command that will not run. The warning at the top says why.
+		fmt.Println("which links need attention is not known: this machine's name could not be read (see the warning above)")
+	case r.Pending > 0:
 		// "link(s)", not "item(s)": the count includes orphaned links,
 		// which have no item.
 		fmt.Printf("%d link(s) need attention — `cfgsync apply --dry-run` to preview, `cfgsync apply` to fix\n", r.Pending)
-	} else {
+	default:
 		fmt.Println("all links in place")
 	}
 	if !r.Known {

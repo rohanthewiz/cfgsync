@@ -220,8 +220,15 @@ func topPills(b *element.Builder, p pulse) {
 		b.T("↑"), b.SpanClass("pv", "data-pulse", "ahead").TE(strconv.Itoa(p.Ahead)))
 	b.AClass("pill-stat "+toneIf(p.Behind > 0, "warn"), "href", "/sync", "title", "commits to pull (as of last fetch)", "data-pulse-tone", "behind").R(
 		b.T("↓"), b.SpanClass("pv", "data-pulse", "behind").TE(strconv.Itoa(p.Behind)))
-	b.AClass("pill-stat "+toneIf(p.Pending > 0, "warn"), "href", "/#plan", "title", "links apply would change", "data-pulse-tone", "pending").R(
-		b.SpanClass("pv", "data-pulse", "pending").TE(strconv.Itoa(p.Pending)), b.T(" to apply"))
+	// With the machine's name unknown there is no plan to link to (the
+	// dashboard does not render one), so the pill points at Health, which
+	// says why and what to do.
+	pendHref, pendTitle := "/#plan", "links apply would change"
+	if p.NameUnknown {
+		pendHref, pendTitle = "/health", "unknown: this machine's name could not be read, so apply has no plan"
+	}
+	b.AClass("pill-stat "+toneIf(p.Pending > 0 && !p.NameUnknown, "warn"), "href", pendHref, "title", pendTitle, "data-pulse-tone", "pending").R(
+		b.SpanClass("pv", "data-pulse", "pending").TE(p.pendingText()), b.T(" to apply"))
 	b.SpanClass("pill-stat quiet", "title", "last contact with the remote").R(
 		b.T("fetched "), b.SpanClass("pv", "data-pulse", "fetched").TE(core.Ago(p.LastFetch)))
 	if p.Rebase {
@@ -235,6 +242,10 @@ func navBadge(b *element.Builder, href string, p pulse, running *job) {
 	var key, tone string
 	switch href {
 	case "/":
+		if p.NameUnknown { // see pulse.NameUnknown: a guessed count is not shown
+			b.SpanClass("nav-badge", "data-pulse", "pending", "title", "this machine's name is unknown").T("?")
+			return
+		}
 		n, key, tone = p.Pending, "pending", "warn"
 	case "/git":
 		n, key, tone = p.Dirty, "dirty", "warn"

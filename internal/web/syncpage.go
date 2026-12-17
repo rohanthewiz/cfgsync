@@ -128,9 +128,14 @@ func syncPage(ctx rweb.Context, e *core.Env) error {
 					})
 					// 4 apply
 					planStep(b, 4, true, "Apply", func() {
-						if p.Pending == 0 {
+						switch {
+						case e.IdentityErr != nil:
+							// The count would be under the guessed name; the
+							// blocker above already says why sync will not run.
+							b.SpanClass("muted").T("Not known: which links apply depends on this machine's name, which could not be read.")
+						case p.Pending == 0:
 							b.SpanClass("muted").T("Links are in place now; the pull may bring new items, which are linked in this step.")
-						} else {
+						default:
 							b.SpanClass("muted").TE(strconv.Itoa(p.Pending), " link(s) need attention now — see the dashboard plan. The pull may change this.")
 						}
 					})

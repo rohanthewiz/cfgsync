@@ -96,9 +96,15 @@ func dashboard(ctx rweb.Context, e *core.Env) error {
 					b.DivClass("kpi-label").T("Links in place"),
 					b.DivClass("kpi-value tone-text-"+tone).TE(strconv.Itoa(counts[core.KindOK]), "/", strconv.Itoa(applies)),
 					b.DivClass("kpi-sub").R(b.Wrap(func() {
-						if r.Pending == 0 {
+						switch {
+						case e.IdentityErr != nil:
+							// The count would be under the guessed name, and
+							// #plan is not rendered in this state (no dry run;
+							// see above), so neither is shown. Health says why.
+							b.A("href", "/health").T("no plan: machine name unknown")
+						case r.Pending == 0:
 							b.T("nothing to apply")
-						} else {
+						default:
 							b.A("href", "#plan").TE(strconv.Itoa(r.Pending), " need attention")
 						}
 					})),

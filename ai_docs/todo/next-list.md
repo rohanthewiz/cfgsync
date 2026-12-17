@@ -107,14 +107,6 @@ collide: this one continues from N-037.
   to say "the hostname is right", since a deliberate state reset looks the
   same), or only warn in `status` and Health and carry on?
 
-- **N-036** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
-  The dashboard under an unknown machine name still counts pending items
-  under the guessed name, and its "N need attention" link points at `#plan`,
-  which is not rendered in that state (`internal/web/pages.go`). The banner
-  and the failing Health check say why; the count and the dead link are the
-  leftover. The top bar's pending number has the same source
-  (`computePulse`).
-
 - **N-037** · raised `2026-1127-2000-cfgsync-split` · value medium
   Tag a first release (`v0.1.0`). Until there is a tag, `go install
   …@latest` resolves to a pseudo-version, so every machine shows its build as
@@ -217,6 +209,19 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-036** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · closed
+  2026-12-17 — under an unknown machine name no guessed pending count is
+  shown. The dashboard headline reads "no plan: machine name unknown"
+  (linked to Health) instead of "N need attention" → `#plan`. The top bar's
+  pill and the Dashboard nav badge show "?" and the pill links to Health
+  (`pulse.NameUnknown`; the pulse JSON sends "?"). Two more spots repeated
+  the same guess: Health's "Every link is in place" (now info, "not known")
+  and the sync page's apply step. `cfgsync status` no longer suggests
+  `cfgsync apply` then either. Checked: `TestPendingIsUnknownWithoutAName`,
+  `TestDashboardWithoutAName` (state file chmod 000; `/` and `/sync`),
+  `status` with an unreadable state file, and a headless Chrome screenshot
+  of the dashboard in that state.
 
 - **N-032** · raised `2026-1125-1436-reliability-review` · closed
   2026-12-17, `2026-1217-1740-n029-n030-n032-doctor-manifest-lint-describe` — `core.Describe` shows each field value once.

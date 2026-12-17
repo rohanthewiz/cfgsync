@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -51,16 +52,37 @@ type pulse struct {
 	Ahead       int
 	Behind      int
 	Pending     int
+	// NameUnknown is set when this machine's name could not be read from
+	// state (core.Env.IdentityErr). Pending is then counted under the
+	// hostname, a guess, and apply refuses to make a plan — so the count is
+	// shown as "?" rather than as a number nobody can act on.
+	NameUnknown bool
 	LastFetch   time.Time
 	Rebase      bool
 	Err         string // why the last refresh failed, if it did
 }
 
+// pendingText is the pending count as shown: the number, or "?" while the
+// machine's name is unknown (see NameUnknown).
+func (p pulse) pendingText() string {
+	if p.NameUnknown {
+		return "?"
+	}
+	return strconv.Itoa(p.Pending)
+}
+
 // pulseJSON is what the browser gets: pre-worded, so the script stays dumb.
+// "pending" is "?" rather than a number while the name is unknown; ui.js
+// writes it as text, and "?" > 0 is false, so the pill loses its warning
+// tone along with the guessed count.
 func (p pulse) json(job *job) map[string]any {
+	var pending any = p.Pending
+	if p.NameUnknown {
+		pending = "?"
+	}
 	m := map[string]any{
 		"machine": p.Machine, "branch": p.Branch, "upstream": p.HasUpstream,
-		"dirty": p.Dirty, "ahead": p.Ahead, "behind": p.Behind, "pending": p.Pending,
+		"dirty": p.Dirty, "ahead": p.Ahead, "behind": p.Behind, "pending": pending,
 		"fetched": core.Ago(p.LastFetch), "rebase": p.Rebase, "err": p.Err,
 	}
 	if job != nil {
@@ -102,6 +124,7 @@ func (srv *server) computePulse() pulse {
 	}
 	defer e.Close()
 	p.Machine = e.Machine
+	p.NameUnknown = e.IdentityErr != nil
 	git := gitx.Repo{Dir: e.Repo}
 	if info, err := git.Status(false, 0); err == nil {
 		p.Branch, p.HasUpstream = info.Branch, info.HasUpstream

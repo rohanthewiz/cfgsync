@@ -128,6 +128,13 @@ func runChecks(e *Env, r *StatusReport, serving bool) []Check {
 		}
 	}
 	switch {
+	case e.IdentityErr != nil:
+		// The counts are under the hostname, a guess, and the fix this
+		// check would give ("Apply") is refused until the name is known. The
+		// failing "This machine's name is known" check above carries the
+		// fix; this one only says why it has no answer of its own.
+		add(Check{Area: "links", Name: "Every link is in place", Level: CheckInfo,
+			Detail: "not known: which items apply depends on this machine's name, which could not be read"})
 	case pending == 0:
 		add(Check{Area: "links", Name: "Every link is in place", Detail: fmt.Sprintf("%d item(s) apply here", applying(r))})
 	default:
