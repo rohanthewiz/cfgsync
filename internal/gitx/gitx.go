@@ -141,9 +141,10 @@ type Info struct {
 	Branch      string
 	Dirty       []string // `git status --porcelain` (v1) lines, one per file: uncommitted work
 	HasUpstream bool
-	Ahead       int  // local commits not yet pushed
-	Behind      int  // upstream commits not yet pulled
-	Fetched     bool // false = Behind reflects the last fetch, not now
+	Upstream    string // "origin/main"; set only with HasUpstream, since git names an upstream whose ref is gone too
+	Ahead       int    // local commits not yet pushed
+	Behind      int    // upstream commits not yet pulled
+	Fetched     bool   // false = Behind reflects the last fetch, not now
 }
 
 // Detached reports that HEAD points at a commit rather than a branch, which
@@ -203,11 +204,15 @@ var statusArgs = []string{"status", "--porcelain=v2", "--branch", "--untracked-f
 //
 //	# branch.head <name> | (detached)   ─▶ Branch ("HEAD" when detached,
 //	                                       as rev-parse --abbrev-ref said it)
+//	# branch.upstream <remote>/<branch>  ─▶ Upstream (kept only with branch.ab)
 //	# branch.ab +<ahead> -<behind>       ─▶ HasUpstream, Ahead, Behind
 //
 // branch.ab is printed only when the upstream is configured *and* exists,
 // so a branch whose upstream was deleted on the remote reads as having
-// none — as the rev-list count it replaces did, by failing.
+// none — as the rev-list count it replaces did, by failing. branch.upstream,
+// on the other hand, is printed whenever one is configured, so the name is
+// dropped again at the end when branch.ab never came: an Upstream without
+// HasUpstream would name something there is nothing to compare against.
 //
 // Entries are rewritten as the v1 lines Info.Dirty has always held (see
 // v1Line), so ParsePorcelain and everything that shows Dirty are unchanged.
@@ -220,6 +225,8 @@ func parseStatusV2(out string, info *Info) {
 			if info.Branch == "(detached)" {
 				info.Branch = "HEAD"
 			}
+		case strings.HasPrefix(ln, "# branch.upstream "):
+			info.Upstream = strings.TrimPrefix(ln, "# branch.upstream ")
 		case strings.HasPrefix(ln, "# branch.ab "):
 			if f := strings.Fields(strings.TrimPrefix(ln, "# branch.ab ")); len(f) == 2 {
 				info.HasUpstream = true
@@ -227,12 +234,15 @@ func parseStatusV2(out string, info *Info) {
 				info.Behind, _ = strconv.Atoi(strings.TrimPrefix(f[1], "-"))
 			}
 		case strings.HasPrefix(ln, "#"):
-			// branch.oid, branch.upstream, stash: nothing Status reports.
+			// branch.oid, stash: nothing Status reports.
 		default:
 			if v1 := v1Line(ln); v1 != "" {
 				info.Dirty = append(info.Dirty, v1)
 			}
 		}
+	}
+	if !info.HasUpstream {
+		info.Upstream = "" // configured, but its ref is gone: see above
 	}
 }
 

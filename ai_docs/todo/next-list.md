@@ -63,21 +63,6 @@ collide: this one continues from N-037.
   working on this machine" is ticked by default). Revisit only if it is ever
   pressed by mistake.
 
-- **N-011** · raised `2026-0919-2238-rosync-cli-and-web-app` · value low
-  A notice at shell startup when the repo is behind its remote ("cfgsync: 3
-  commits behind"). Forgetting to pull is the usual way machines drift. The
-  web app shows "behind" live in its top bar, with an optional background
-  fetch (Settings); a terminal-only user gets no notice, which is what this
-  item is about. The likely shape is a fast, quiet subcommand
-  (`cfgsync behind`) a startup file can call.
-  **Decision needed before building**: does it fetch? Reading only the local
-  tracking ref (`git rev-list --count HEAD..@{u}`) is instant and offline,
-  but only as fresh as the last fetch, so a machine that never fetches never
-  sees a notice. A background fetch (rate-limited, e.g. when `FETCH_HEAD` is
-  over an hour old, with `GIT_TERMINAL_PROMPT=0` so it cannot prompt) makes
-  the notice meaningful, at the cost of network traffic from shell startup
-  and a notice that shows up one shell late.
-
 - **N-034** · raised `2026-1125-1448-n025-n026-state-lock-and-identity-gate` · value low
   The state lock is a no-op where there is no `flock` — Windows, Solaris, AIX
   (`internal/state/lock_other.go`) — so two cfgsync processes there can still
@@ -176,6 +161,27 @@ collide: this one continues from N-037.
   borrowed (adopt, diff); the tool was not.
 
 ## Closed
+
+- **N-011** · raised `2026-0919-2238-rosync-cli-and-web-app` · closed
+  2026-12-17 — `cfgsync behind` prints one line when the repo trails its
+  upstream (`` cfgsync: 3 commits behind origin/main — `cfgsync sync` to
+  pull them ``), nothing otherwise, and exits 0 either way, for a startup file.
+  Decided: it fetches, in the background, by default; `--offline` turns
+  that off, as for status and doctor. A terminal-only machine that forgets
+  to pull seldom fetches either, so a local-only count would stay silent
+  exactly where the notice is wanted. The count is one `git status` with
+  optional locks off, so a shell never takes `index.lock` from a sync. When
+  the remote has gone unchecked for `--fetch-every` (1h), it re-runs itself
+  as a hidden `cfgsync _fetch` in its own session, which keeps
+  `FetchTimeout`'s process-group kill. `.git/cfgsync-fetch-started` makes a
+  failed attempt count against the interval too. `LocateRepo` opens state
+  only as the last resort and writes nothing. Checked: `TestTracking`,
+  `TestTrackingLeavesTheIndexAlone` (fails without the guard),
+  `TestGitPathsQuickMatchesGit`, `TestFetchTimes`, `TestFetchDue`,
+  `TestLocateRepo`, `TestBehind`, `TestBehindNotice`. By hand, against a
+  remote that accepts and never answers: `behind` returns in 0.10 s; its
+  `_fetch` is reparented, a session leader with no tty, and gone by 9 s; a
+  second run within the hour starts none.
 
 - **N-043** · raised `2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari` · closed
   2026-12-17, `2026-1217-1757-n036-n042-n022-n043-unknown-name-nested-repo-safari` — Safari showed the live indicator as

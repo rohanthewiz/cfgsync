@@ -11,6 +11,7 @@
 //	cfgsync sync    [-m msg] [-y]          commit, pull, apply, push
 //	cfgsync machine [name | --clear]       show or set this machine's name
 //	cfgsync doctor  [-q] [--offline]       the health checks, as text
+//	cfgsync behind  [--offline]            one line when the repo trails its remote, for a startup file
 //	cfgsync serve   [--port n] [--open]    the same, as a local web app
 //	cfgsync version                        this binary's build
 //
@@ -41,6 +42,8 @@ const usage = `cfgsync — keep this machine's config in step with a config repo
                   [--tags a,b]         register this machine in cfgsync.toml / set its tags
                   [--claim entry]      rename a placeholder entry (e.g. workmac) to this machine
   cfgsync doctor  [-q] [--offline]     the web app's health checks, each with its fix (-q: problems only)
+  cfgsync behind  [--offline]          one line if the repo is behind its remote, else nothing (for ~/.zshrc)
+                  [--fetch-every 1h]   how stale the last fetch may be before one starts in the background
   cfgsync serve   [--port n] [--open]  browse all of the above at http://127.0.0.1:7420
   cfgsync version                      this binary's build, and how to update it
 
@@ -62,7 +65,11 @@ func main() {
 		"sync":    cmdSync,
 		"machine": cmdMachine,
 		"doctor":  cmdDoctor,
+		"behind":  cmdBehind,
 		"serve":   cmdServe,
+
+		// Started by `behind`, detached, never typed: so not in usage.
+		backgroundFetchCmd: cmdBackgroundFetch,
 	}
 	switch name := os.Args[1]; name {
 	case "help", "-h", "--help":

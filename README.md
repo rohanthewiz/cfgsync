@@ -244,6 +244,7 @@ is an edit to the repo, waiting to be synced.
 | publish your edits and take everyone else's | `cfgsync sync` |
 | see where this machine stands | `cfgsync status` — name, tags, repo state, every link |
 | check for drift and its fixes | `cfgsync doctor` (`-q` for problems only; exits 1 if a check fails) |
+| be told when there is something to pull | `cfgsync behind` in your shell's startup file (below) |
 | bring another file in | `cfgsync adopt <path>`, then `cfgsync sync` |
 | … only for some machines | `cfgsync adopt <path> --tags work` (or `--only laptop`) |
 | change a machine's tags | on that machine: `cfgsync machine --tags work,mac,linux`, then `apply`, then `sync` |
@@ -263,6 +264,31 @@ What those do, in more detail:
   skips that) and lists each item as linked, missing, blocked by a real file,
   or skipped on this machine, with the reason. `-v` also lists repo files no
   item links. When something needs attention, it names the command.
+- **A notice when other machines have pushed.** Put this in the shared
+  `.zshrc` (or `.bashrc`):
+
+  ```sh
+  command -v cfgsync >/dev/null && cfgsync behind
+  ```
+
+  A new shell then prints one line when there is something to pull, and
+  nothing otherwise:
+
+  ```
+  cfgsync: 3 commits behind origin/main — `cfgsync sync` to pull them
+  ```
+
+  The count comes from the last fetch, so it costs one quick local
+  `git status` and never waits on the network. To keep it current on a
+  machine where nothing else fetches, `behind` also starts a `git fetch` in
+  the background when the remote has not been checked for an hour
+  (`--fetch-every 30m` to change that). It does not wait for that fetch, so
+  what the fetch finds shows up in the *next* shell. The fetch cannot prompt
+  for a password and gives up after 6 s. Each one it starts is recorded in
+  `.git/cfgsync-fetch-started`, so an offline machine tries once an hour, not
+  with every shell. `--offline` never fetches. The exit status is 0 either
+  way, so a prompt that shows the last command's status stays clean. The
+  web app shows the same count in its top bar.
 - **New files on other machines.** An item adopted on one machine reaches
   the others on their next `sync`. A real file already where the link
   belongs there is backed up, as in setup.
@@ -406,9 +432,10 @@ a branch with no upstream it commits and applies, and says that nothing was
 pulled or pushed — which is how a new repo's first commit is made, before
 it has a remote.
 
-Every git command that reaches the network is bounded: `status` gives up on
-the remote after 6 s and a browser sync after 5 minutes, and giving up stops
-git together with everything it started.
+Every git command that reaches the network is bounded: `status` and
+`behind`'s background fetch give up on the remote after 6 s and a browser
+sync after 5 minutes, and giving up stops git together with everything it
+started.
 
 ### Heartbeats and versions
 
