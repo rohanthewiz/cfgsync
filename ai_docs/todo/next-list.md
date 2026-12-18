@@ -163,7 +163,7 @@ collide: this one continues from N-037.
 ## Closed
 
 - **N-011** · raised `2026-0919-2238-rosync-cli-and-web-app` · closed
-  2026-12-17 — `cfgsync behind` prints one line when the repo trails its
+  2026-12-17, `2026-1217-1926-n011-behind-startup-notice` — `cfgsync behind` prints one line when the repo trails its
   upstream (`` cfgsync: 3 commits behind origin/main — `cfgsync sync` to
   pull them ``), nothing otherwise, and exits 0 either way, for a startup file.
   Decided: it fetches, in the background, by default; `--offline` turns
